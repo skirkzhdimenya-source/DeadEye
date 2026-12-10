@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.294
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.295
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.294"
+local SCRIPT_VERSION = "1.295"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -3888,8 +3888,14 @@ function cosmetic.rebuildPicker()
                 )
             cardGroupCorner.Parent = cardGroup
 
+            local deployableIconPreview = toolSkin.picking
+                and (
+                    data.kind == "Deployable"
+                    or data.isEmpty
+                        and toolSkin.familyKinds[data.toolName] == "Deployable"
+                )
             local preview = Instance.new(
-                    "ViewportFrame"
+                    deployableIconPreview and "ImageLabel" or "ViewportFrame"
                 )
             preview.Name = toolSkin.picking
                 and "ToolSkinPreview"
@@ -3910,6 +3916,10 @@ function cosmetic.rebuildPicker()
             preview.ClipsDescendants = true
             preview.Active = false
             preview.ZIndex = 33
+            if deployableIconPreview then
+                preview.ScaleType = Enum.ScaleType.Fit
+                preview.Image = ""
+            end
             preview.Parent = cardGroup
 
             local previewCorner = Instance.new(
@@ -24182,52 +24192,30 @@ function toolSkin.createToolVariantPreview(toolName, variantName, viewport)
     return true
 end
 
-function toolSkin.createDeployablePreview(itemModule, viewport)
-    if not itemModule or not viewport then
+function toolSkin.createDeployablePreview(itemModule, imageLabel)
+    if not itemModule or not imageLabel or not imageLabel:IsA("ImageLabel") then
         return false
     end
 
     local clientItemService = __UI and __UI.ClientItemService
     if not clientItemService
-        or type(clientItemService.CreateViewport) ~= "function"
-        or type(clientItemService.ClearViewport) ~= "function"
+        or type(clientItemService.SetIcon) ~= "function"
     then
-        warn("[DeadEye] Native item viewport methods are unavailable")
         return false
     end
 
-    local created, createError = pcall(function()
-        clientItemService:ClearViewport(viewport)
-        clientItemService:CreateViewport(itemModule, viewport)
+    local iconSet, iconError = pcall(function()
+        clientItemService:SetIcon(itemModule, imageLabel)
     end)
 
-    if not created then
-        pcall(function()
-            clientItemService:ClearViewport(viewport)
-        end)
-        warn("[DeadEye] Native Deployable preview failed for "
-            .. tostring(itemModule.Name) .. ": " .. tostring(createError))
+    if not iconSet then
+        warn("[DeadEye] Deployable icon failed for "
+            .. tostring(itemModule.Name) .. ": " .. tostring(iconError))
         return false
     end
 
-    local valid = false
-    local validationOK = pcall(function()
-        local worldModel = viewport:FindFirstChildOfClass("WorldModel")
-        local camera = viewport.CurrentCamera
-        valid = worldModel ~= nil and camera ~= nil
-            and #worldModel:GetChildren() > 0
-    end)
-
-    if not validationOK or not valid then
-        pcall(function()
-            clientItemService:ClearViewport(viewport)
-        end)
-        warn("[DeadEye] Native Deployable preview returned an empty viewport for "
-            .. tostring(itemModule.Name))
-        return false
-    end
-
-    return true
+    imageLabel.ScaleType = Enum.ScaleType.Fit
+    return imageLabel.Image ~= nil and imageLabel.Image ~= ""
 end
 
 function toolSkin.createSkinPreview(data, viewport)
