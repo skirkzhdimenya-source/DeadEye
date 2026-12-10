@@ -1,0 +1,4048 @@
+DEADEYE DEPLOYABLE PIPELINE SEARCH
+
+ROOT: ReplicatedStorage.Services
+
+==================================================
+MATCH #1
+PATH: ReplicatedStorage.Services.UI.GameUIService.Types.Deployables
+CLASS: ModuleScript
+SCORE: 28
+LINES: 266
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local ReplicatedStorage = game:GetService("ReplicatedStorage")
+0004 | local Players = game:GetService("Players")
+0005 | local Services = ReplicatedStorage.Services
+0006 | local LocalPlayer = Players.LocalPlayer
+0007 | local _ = LocalPlayer.Character
+0008 | local BuildHighlight = script.BuildHighlight
+0009 | local CurrentCamera = workspace.CurrentCamera
+0010 | local Utils = require(ReplicatedStorage.Shared.Utils)
+0011 | local CharacterService = require(Services:WaitForChild("Asset"):WaitForChild("CharacterService"))
+0012 | local InputService = require(Services:WaitForChild("Client"):WaitForChild("InputService"))
+0013 | local module = require("../../../../Client/UI/Input/BindHint")
+0014 | local t = {}
+0015 | t.__index = t
+0016 | function t.new(arg1: userdata)
+0017 | 	--[[ line: 22 | upvalues: (ref) t]]
+0018 | 	return (setmetatable(setmetatable({
+0019 | 		UI = arg1,
+0020 | 		Deployables = {}
+0021 | 	}, t), t))
+0022 | end
+0023 | function t.Init(arg1)
+0024 | 	--[[ line: 31 | upvalues: (ref) Services]]
+0025 | 	for _2, v1 in require(Services:WaitForChild("Items"):WaitForChild("DeployableService")).Deployables do
+0026 | 		arg1:Set("Add", v1)
+0027 | 	end
+0028 | 	arg1:ClearUnnecessaryDeployables()
+0029 | 	arg1.CenterToolInfo = arg1.UI:WaitForChild("HUD"):WaitForChild("Overlay"):WaitForChild("ToolInfo"):WaitForChild("Center")
+0030 | 	arg1.Production = arg1.CenterToolInfo:WaitForChild("Production")
+0031 | 	arg1.Production.Visible = false
+0032 | end
+0033 | function t.Park(arg1)
+0034 | 	--[[ line: 44 | upvalues: (ref) BuildHighlight]]
+0035 | 	BuildHighlight.Enabled = false
+0036 | 	if arg1.Production then
+0037 | 		arg1.Production.Visible = false
+0038 | 	end
+0039 | end
+0040 | function t.Unpark(arg1)
+0041 | 	--[[ line: 51 | upvalues: (ref) Services]]
+0042 | 	for _2, v1 in require(Services:WaitForChild("Items"):WaitForChild("DeployableService")).Deployables do
+0043 | 		if not table.find(arg1.Deployables, v1) then
+0044 | 			arg1:Set("Add", v1)
+0045 | 		end
+0046 | 	end
+0047 | 	arg1:ClearUnnecessaryDeployables()
+0048 | end
+0049 | function t.Destroy(arg1)
+0050 | 	--[[ line: 60 | upvalues: (ref) BuildHighlight]]
+0051 | 	arg1.Deployables = {}
+0052 | 	BuildHighlight.Enabled = false
+0053 | 	if arg1.Production then
+0054 | 		arg1.Production.Visible = false
+0055 | 	end
+0056 | end
+0057 | function t.Clear(arg1)
+0058 | 	--[[ line: 68 | upvalues: (ref) BuildHighlight]]
+0059 | 	arg1.Deployables = {}
+0060 | 	BuildHighlight.Enabled = false
+0061 | 	if arg1.Production then
+0062 | 		arg1.Production.Visible = false
+0063 | 	end
+0064 | end
+0065 | function t.CharacterRegistryTermUpdated(_2, _3, _4) end
+0066 | function t.DeathHide(_2) end
+0067 | function t.DeathShow(_2) end
+0068 | function t.KeyUsed(arg1, arg2)
+0069 | 	--[[ line: 88 | upvalues: (ref) CharacterService, (ref) InputService]]
+0070 | 	if arg2.Key == "Primary" and (arg2.Down and (arg1.ActiveDeployable and tick() - (arg1.ActiveDeployableCooldown or 0) >= 0.1)) then
+0071 | 		local LocalCharacter = CharacterService:GetLocalCharacter()
+0072 | 		if LocalCharacter then
+0073 | 			LocalCharacter.ToolProfile.HammerUpdated = nil
+0074 | 			if LocalCharacter.ToolProfile:GetCurrentTool().Module.Name == "Hammer" then
+0075 | 				LocalCharacter.ToolProfile:AttemptEquip("Hammer", 0)
+0076 | 				if InputService:GetInteractType() == "Mobile" then
+0077 | 					LocalCharacter.ToolProfile:KeyPhraseUsed({ Key = "Primary", Down = true })
+0078 | 				end
+0079 | 			else
+0080 | 				LocalCharacter.ToolProfile:AttemptEquip("Hammer", 0)
+0081 | 				task.spawn(function()
+0082 | 					--[[ line: 95 | upvalues: (ref) LocalCharacter]]
+0083 | 					task.wait(0.04)
+0084 | 					LocalCharacter.ToolProfile:KeyPhraseUsed({ Key = "Primary", Down = true })
+0085 | 					task.wait(0.04)
+0086 | 					LocalCharacter.ToolProfile:KeyPhraseUsed({ Key = "Primary", Down = true })
+0087 | 				end)
+0088 | 			end
+0089 | 			task.spawn(function()
+0090 | 				--[[ line: 109 | upvalues: (copy) arg1, (ref) LocalCharacter]]
+0091 | 				local now = tick()
+0092 | 				arg1.LastUsedHammer = now
+0093 | 				task.wait(1.3)
+0094 | 				if arg1.LastUsedHammer == now and (LocalCharacter.ToolProfile:GetCurrentTool().Module.Name == "Hammer" and not LocalCharacter.ToolProfile.HammerUpdated) then
+0095 | 					arg1.LastUsedHammer = nil
+0096 | 					LocalCharacter.ToolProfile:AttemptEquip("Weaponless")
+0097 | 				end
+0098 | 			end)
+0099 | 		end
+0100 | 	end
+0101 | end
+0102 | function t.Set(arg1, arg2, arg3)
+0103 | 	--[[ line: 122 | upvalues: (ref) InputService, (ref) LocalPlayer]]
+0104 | 	if arg2 == "Add" then
+0105 | 		if not arg3.InteractUI then
+0106 | 			local v1 = nil
+0107 | 			if InputService:GetInteractType() == "Mobile" then
+0108 | 				arg3.InteractUI = script.InteractMobile:Clone()
+0109 | 				arg3.InteractUI.Closeup.Activated:Connect(function()
+0110 | 					--[[ line: 130 | upvalues: (copy) arg1]]
+0111 | 					arg1:KeyUsed({ Key = "Primary", Down = true })
+0112 | 				end)
+0113 | 				arg3.InteractUI.Closeup.MouseButton1Up:Connect(function()
+0114 | 					--[[ line: 133 | upvalues: (copy) arg1]]
+0115 | 					arg1:KeyUsed({ Key = "Primary", Down = false })
+0116 | 				end)
+0117 | 				arg3.MobileUI = true
+0118 | 				v1 = true
+0119 | 			else
+0120 | 				arg3.InteractUI = script.Interact:Clone()
+0121 | 			end
+0122 | 			arg3.InteractUI.Enabled = false
+0123 | 			arg3.InteractUI.Adornee = arg3.Model.PrimaryPart
+0124 | 			if v1 then
+0125 | 				arg3.InteractUI.Parent = LocalPlayer.PlayerGui
+0126 | 			else
+0127 | 				arg3.InteractUI.Parent = arg3.Model
+0128 | 			end
+0129 | 		end
+0130 | 		table.insert(arg1.Deployables, arg3)
+0131 | 		arg1:ClearUnnecessaryDeployables()
+0132 | 	end
+0133 | end
+0134 | function t.ClearUnnecessaryDeployables(arg1)
+0135 | 	--[[ line: 154 | upvalues: none]]
+0136 | 	while true do
+0137 | 		local flag = false
+0138 | 		for v1, v2 in arg1.Deployables do
+0139 | 			if not (v2.Model and v2.Model.Parent) then
+0140 | 				table.remove(arg1.Deployables, v1)
+0141 | 				flag = true
+0142 | 				break
+0143 | 			end
+0144 | 		end
+0145 | 		if not flag then return end
+0146 | 	end
+0147 | end
+0148 | function t.Update(arg1, _2)
+0149 | 	--[[ line: 167 | upvalues: (ref) CharacterService, (ref) LocalPlayer, (ref) CurrentCamera, (ref) BuildHighlight, (ref) Utils, (ref) InputService, (ref) module]]
+0150 | 	local t2 = {}
+0151 | 	local LocalCharacter = CharacterService:GetLocalCharacter()
+0152 | 	local Humanoid
+0153 | 	if LocalCharacter and LocalCharacter.Model then
+0154 | 		Humanoid = LocalCharacter.Model:FindFirstChildOfClass("Humanoid")
+0155 | 	else
+0156 | 		Humanoid = nil
+0157 | 	end
+0158 | 	if Humanoid and Humanoid.Health > 0 then
+0159 | 		for _3, v1 in arg1.Deployables do
+0160 | 			local flag
+0161 | 			if v1.Owner == nil then
+0162 | 				flag = false
+0163 | 			else
+0164 | 				flag = v1.Owner == LocalPlayer.Name
+0165 | 			end
+0166 | 			if v1.Model and (v1.Model.Parent and not flag) then
+0167 | 				if v1.Building or not (v1.UsesLeft and (v1.MaxUses and v1.UsesLeft < v1.MaxUses)) then
+0168 | 					v1.InteractUI.Enabled = false
+0169 | 				else
+0170 | 					if v1.MobileUI then
+0171 | 						v1.InteractUI.Enabled = true
+0172 | 						v1.InteractUI.Text.Visible = false
+0173 | 						v1.InteractUI.BuildTime.Visible = false
+0174 | 						v1.InteractUI.Warning.Visible = false
+0175 | 					else
+0176 | 						v1.InteractUI.Enabled = false
+0177 | 					end
+0178 | 					table.insert(t2, v1)
+0179 | 				end
+0180 | 			elseif v1.Model and (v1.Model.Parent and flag) then
+0181 | 				if v1.Building and (v1.TimeLeft and (v1.BuildTime and (v1.Model and (v1.Model.Parent and v1.Model.Parent.Parent)))) then
+0182 | 					v1.InteractUI.Enabled = true
+0183 | 					v1.InteractUI.Text.Text = ("%*s"):format(math.floor(v1.TimeLeft * 10) / 10)
+0184 | 					v1.InteractUI.BuildTime.Frame.Size = UDim2.new((v1.BuildTime - v1.TimeLeft) / v1.BuildTime, 0, 1, 0)
+0185 | 					table.insert(t2, v1)
+0186 | 				elseif v1.UsesLeft and (v1.MaxUses and v1.UsesLeft < v1.MaxUses) then
+0187 | 					if v1.MobileUI then
+0188 | 						v1.InteractUI.Enabled = true
+0189 | 						v1.InteractUI.Text.Visible = false
+0190 | 						v1.InteractUI.BuildTime.Visible = false
+0191 | 						v1.InteractUI.Warning.Visible = false
+0192 | 						table.insert(t2, v1)
+0193 | 					else
+0194 | 						if v1.UsesLeft / v1.MaxUses <= 0.35 then
+0195 | 							v1.InteractUI.Enabled = true
+0196 | 							v1.InteractUI.Text.Visible = false
+0197 | 							v1.InteractUI.BuildTime.Visible = false
+0198 | 							v1.InteractUI.Warning.Visible = true
+0199 | 						else
+0200 | 							v1.InteractUI.Enabled = false
+0201 | 						end
+0202 | 						table.insert(t2, v1)
+0203 | 					end
+0204 | 				else
+0205 | 					v1.InteractUI.Enabled = false
+0206 | 				end
+0207 | 			end
+0208 | 		end
+0209 | 	end
+0210 | 	local v1 = nil
+0211 | 	if #t2 > 0 then
+0212 | 		local lookVector = LocalCharacter.DataRegistry:Get("LookCFrame").lookVector
+0213 | 		for _3, v2 in t2 do
+0214 | 			if ((v2.Model.PrimaryPart.Position - LocalCharacter.PrimaryPart.Position) * Vector3.new(1, 0.5, 1)).magnitude <= 8 and lookVector:Dot(CFrame.new(LocalCharacter.PrimaryPart.Position, v2.Model.PrimaryPart.Position).lookVector) >= 0.6 then
+0215 | 				local raycastParams = RaycastParams.new()
+0216 | 				raycastParams.FilterDescendantsInstances = { workspace.Players, CurrentCamera, workspace.Effects.Ignore }
+0217 | 				raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+0218 | 				local Raycast = workspace:Raycast(LocalCharacter.PrimaryPart.Position, v2.Model.PrimaryPart.Position - LocalCharacter.PrimaryPart.Position, raycastParams)
+0219 | 				if Raycast and Raycast.Instance:IsDescendantOf(v2.Model.Parent) then
+0220 | 					v1 = v2
+0221 | 				end
+0222 | 			end
+0223 | 		end
+0224 | 	end
+0225 | 	if not arg1.ActiveDeployable and v1 then
+0226 | 		arg1.ActiveDeployableCooldown = tick()
+0227 | 	end
+0228 | 	if arg1.ActiveDeployable ~= v1 then
+0229 | 		arg1.ActiveDeployable = v1
+0230 | 		if v1 then
+0231 | 			BuildHighlight.Adornee = v1.Model
+0232 | 			if BuildHighlight.Enabled == false then
+0233 | 				BuildHighlight.FillTransparency = 1
+0234 | 				Utils.Tween(BuildHighlight, { FillTransparency = 0.6 }, 0.24)
+0235 | 				LocalCharacter.DataRegistry:Set("NearbyDeployable", true)
+0236 | 			end
+0237 | 			BuildHighlight.Enabled = true
+0238 | 			if InputService:GetInteractType() ~= "Mobile" then
+0239 | 				arg1.Production.Visible = true
+0240 | 				local str = v1.Building and "Speed Up Production" or "Repair Building"
+0241 | 				arg1.Production.Text = module.Prompt("Primary", InputService:UsesPadButtons(), str)
+0242 | 			end
+0243 | 		else
+0244 | 			if BuildHighlight.Enabled then
+0245 | 				local LocalCharacter2 = CharacterService:GetLocalCharacter()
+0246 | 				if LocalCharacter2 then
+0247 | 					LocalCharacter2.DataRegistry:Set("NearbyDeployable", false)
+0248 | 				end
+0249 | 				BuildHighlight.Enabled = false
+0250 | 			end
+0251 | 			arg1.Production.Visible = false
+0252 | 		end
+0253 | 		for _3, v2 in arg1.Deployables do
+0254 | 			if v2 == v1 then
+0255 | 				if (v2.Building or v2.MobileUI) and v2.InteractUI.Closeup.Visible == false then
+0256 | 					v2.InteractUI.Closeup.Visible = true
+0257 | 					v2.InteractUI.Closeup.Size = UDim2.new(0.8, 0, 0.8, 0)
+0258 | 					Utils.Tween(v2.InteractUI.Closeup, { Size = UDim2.new(1, 0, 1, 0) }, 0.24, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, false)
+0259 | 				end
+0260 | 			else
+0261 | 				v2.InteractUI.Closeup.Visible = false
+0262 | 			end
+0263 | 		end
+0264 | 	end
+0265 | end
+0266 | return t
+
+==================================================
+MATCH #2
+PATH: ReplicatedStorage.Services.UI.PopupService.Types.Teleporter
+CLASS: ModuleScript
+SCORE: 28
+LINES: 102
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local ReplicatedStorage = game:GetService("ReplicatedStorage")
+0004 | game:GetService("UserInputService")
+0005 | local LocalPlayer = game:GetService("Players").LocalPlayer
+0006 | local InputService = require(ReplicatedStorage.Services.Client.InputService)
+0007 | local CharacterService = require(ReplicatedStorage.Services.Asset.CharacterService)
+0008 | local DeployableService = require(ReplicatedStorage.Services.Items.DeployableService)
+0009 | ReplicatedStorage:WaitForChild("Remotes")
+0010 | local t = {}
+0011 | t.__index = t
+0012 | function t.new(arg1: userdata)
+0013 | 	--[[ line: 20 | upvalues: (ref) t]]
+0014 | 	return (setmetatable(setmetatable({
+0015 | 		Frame = arg1,
+0016 | 		DisableAfterDeath = true,
+0017 | 		Options = {}
+0018 | 	}, t), t))
+0019 | end
+0020 | function t.Init(arg1)
+0021 | 	--[[ line: 30 | upvalues: none]]
+0022 | 	arg1.Frame:WaitForChild("Frame"):WaitForChild("Exit").Activated:Connect(function()
+0023 | 		--[[ line: 31 | upvalues: (copy) arg1]]
+0024 | 		arg1.LastStopped = tick()
+0025 | 		arg1.DisableFlag:Fire("Teleporter")
+0026 | 	end)
+0027 | end
+0028 | function t.Set(arg1, arg2)
+0029 | 	--[[ line: 37 | upvalues: (ref) LocalPlayer, (ref) CharacterService, (ref) DeployableService, (ref) ReplicatedStorage]]
+0030 | 	for _, v1 in arg1.Options do
+0031 | 		v1:Destroy()
+0032 | 	end
+0033 | 	arg1.Options = {}
+0034 | 	for _, Child in workspace.Effects.Deployables:GetChildren() do
+0035 | 		if arg2 ~= Child and Child.Name == "Teleporter" then
+0036 | 			local Clone = script.Option:Clone()
+0037 | 			local BoundingBox = Child:FindFirstChild("BoundingBox")
+0038 | 			local Position
+0039 | 			if BoundingBox == nil or not BoundingBox:IsA("BasePart") then
+0040 | 				Position = Child:GetPivot().Position
+0041 | 			else
+0042 | 				Position = BoundingBox.Position
+0043 | 			end
+0044 | 			local PrimaryPart = LocalPlayer.Character and LocalPlayer.Character.PrimaryPart
+0045 | 			Clone.ImageLabel.Desc.Text = not PrimaryPart and "" or tostring((math.floor((Position - PrimaryPart.Position).magnitude))) .. "s away"
+0046 | 			Clone.ImageLabel.Title.Text = Child:GetAttribute("Owner") .. "'s Teleporter"
+0047 | 			Clone.Activated:Connect(function()
+0048 | 				--[[ line: 52 | upvalues: (copy) arg1, (ref) CharacterService, (ref) DeployableService, (copy) Child, (ref) ReplicatedStorage]]
+0049 | 				if arg1.Frame.Frame.Locked.Visible then
+0050 | 					return
+0051 | 				else
+0052 | 					local LocalCharacter = CharacterService:GetLocalCharacter()
+0053 | 					if LocalCharacter and ((LocalCharacter.DataRegistry:Get("Seated") or 0) == 0 and ((LocalCharacter.DataRegistry:Get("Climbing") or 0) == 0 and not LocalCharacter.DataRegistry:Get("Grappling"))) then
+0054 | 						local DeployableService2 = DeployableService
+0055 | 						local Get = DeployableService2:Get(Child:GetAttribute("Tag"))
+0056 | 						ReplicatedStorage.Remotes.Items.Deployables.DeployableUsed:FireServer(Child:GetAttribute("Tag"))
+0057 | 						local arg3 = arg1
+0058 | 						arg3:Cooldown(Get.Settings.Cooldown)
+0059 | 					end
+0060 | 				end
+0061 | 			end)
+0062 | 			Clone.Parent = arg1.Frame.Frame.ScrollingFrame.Frame
+0063 | 			table.insert(arg1.Options, Clone)
+0064 | 		end
+0065 | 	end
+0066 | end
+0067 | function t.Cooldown(arg1, arg2)
+0068 | 	--[[ line: 70 | upvalues: none]]
+0069 | 	arg1.Frame.Frame.Locked.Visible = true
+0070 | 	arg1.Frame.Frame.Locked.Frame.Visual.TextLabel.Text = tostring(arg2) .. "s left"
+0071 | 	for i = arg2 or 30, 0, -1 do
+0072 | 		task.wait(1)
+0073 | 		arg1.Frame.Frame.Locked.Frame.Visual.TextLabel.Text = tostring(i) .. "s left"
+0074 | 	end
+0075 | 	task.wait(1)
+0076 | 	arg1.Frame.Frame.Locked.Visible = false
+0077 | end
+0078 | function t.Show(arg1)
+0079 | 	--[[ line: 81 | upvalues: (ref) InputService]]
+0080 | 	local InputService2 = InputService
+0081 | 	InputService2:ControllerSelect(arg1.Frame)
+0082 | 	arg1.Visible = true
+0083 | end
+0084 | function t.Hide(arg1)
+0085 | 	--[[ line: 86 | upvalues: (ref) InputService]]
+0086 | 	InputService:ControllerSelect(nil)
+0087 | 	arg1.Visible = false
+0088 | end
+0089 | function t.KeyUsed(arg1, arg2)
+0090 | 	--[[ line: 91 | upvalues: none]]
+0091 | 	if arg1.Visible then
+0092 | 		if arg2.Key == "ControllerClose" then
+0093 | 			arg1.LastStopped = tick()
+0094 | 			arg1.DisableFlag:Fire("Teleporter")
+0095 | 		end
+0096 | 	end
+0097 | end
+0098 | function t.CanActivate(arg1)
+0099 | 	--[[ line: 101 | upvalues: none]]
+0100 | 	return not (arg1.LastStopped and tick() - arg1.LastStopped <= 5)
+0101 | end
+0102 | return t
+
+==================================================
+MATCH #3
+PATH: ReplicatedStorage.Services.Client.KeybindService.DefaultKeybinds.Legacy
+CLASS: ModuleScript
+SCORE: 13
+LINES: 40
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | return {
+0004 | 	Primary = "MouseButton1",
+0005 | 	Secondary = "MouseButton2",
+0006 | 	Reload = "R",
+0007 | 	Melee = "Q",
+0008 | 	Interact = "E",
+0009 | 	Emote = "G",
+0010 | 	Whistle = "T",
+0011 | 	ThirdPerson = "O",
+0012 | 	VIPMenu = "N",
+0013 | 	Special = "B",
+0014 | 	Jump = "Space",
+0015 | 	Sprint = "LeftShift",
+0016 | 	Crouch = "LeftControl",
+0017 | 	Leaderboard = "Tab",
+0018 | 	Menu = "M",
+0019 | 	["1"] = "One",
+0020 | 	["2"] = "Two",
+0021 | 	["3"] = "Three",
+0022 | 	["4"] = "Four",
+0023 | 	["5"] = "Five",
+0024 | 	["6"] = "Six",
+0025 | 	["7"] = "Seven",
+0026 | 	["8"] = "Eight",
+0027 | 	["9"] = "Nine",
+0028 | 	Deployables = "X",
+0029 | 	Left = "A",
+0030 | 	Right = "D",
+0031 | 	Forward = "W",
+0032 | 	Backward = "S",
+0033 | 	None = "None",
+0034 | 	Flashlight = "F",
+0035 | 	Perk1 = "V",
+0036 | 	Perk2 = "H",
+0037 | 	Perk3 = "Z",
+0038 | 	Perk4 = "Y",
+0039 | 	Queue = "Comma"
+0040 | }
+
+==================================================
+MATCH #4
+PATH: ReplicatedStorage.Services.Client.InputService.DefaultKeybinds.Legacy
+CLASS: ModuleScript
+SCORE: 13
+LINES: 40
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | return {
+0004 | 	Primary = "MouseButton1",
+0005 | 	Secondary = "MouseButton2",
+0006 | 	Reload = "R",
+0007 | 	Melee = "Q",
+0008 | 	Interact = "E",
+0009 | 	Emote = "G",
+0010 | 	Whistle = "T",
+0011 | 	ThirdPerson = "O",
+0012 | 	VIPMenu = "N",
+0013 | 	Special = "B",
+0014 | 	Jump = "Space",
+0015 | 	Sprint = "LeftShift",
+0016 | 	Crouch = "LeftControl",
+0017 | 	Leaderboard = "Tab",
+0018 | 	Menu = "M",
+0019 | 	["1"] = "One",
+0020 | 	["2"] = "Two",
+0021 | 	["3"] = "Three",
+0022 | 	["4"] = "Four",
+0023 | 	["5"] = "Five",
+0024 | 	["6"] = "Six",
+0025 | 	["7"] = "Seven",
+0026 | 	["8"] = "Eight",
+0027 | 	["9"] = "Nine",
+0028 | 	Deployables = "X",
+0029 | 	Left = "A",
+0030 | 	Right = "D",
+0031 | 	Forward = "W",
+0032 | 	Backward = "S",
+0033 | 	None = "None",
+0034 | 	Flashlight = "F",
+0035 | 	Perk1 = "V",
+0036 | 	Perk2 = "H",
+0037 | 	Perk3 = "Z",
+0038 | 	Perk4 = "Y",
+0039 | 	Queue = "Comma"
+0040 | }
+
+==================================================
+MATCH #5
+PATH: ReplicatedStorage.Services.Items.ClientItemService
+CLASS: ModuleScript
+SCORE: 41
+LINES: 383
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local ItemLinks = require(game:GetService("ReplicatedStorage").Shared.Misc.ItemLinks)
+0004 | local ReplicatedStorage = game:GetService("ReplicatedStorage")
+0005 | local ServerScriptService = game:GetService("ServerScriptService")
+0006 | local RunService = game:GetService("RunService")
+0007 | local LocalPlayer = game:GetService("Players").LocalPlayer
+0008 | if RunService:IsServer() then
+0009 | 	return require(ServerScriptService.Services.Items.ItemService)
+0010 | end
+0011 | local Services = ReplicatedStorage:WaitForChild("Services")
+0012 | local Shared = ReplicatedStorage:WaitForChild("Shared")
+0013 | local Items = ReplicatedStorage:WaitForChild("Items")
+0014 | local EmoteService = require(Services:WaitForChild("Items"):WaitForChild("EmoteService"))
+0015 | require(Services:WaitForChild("Items"):WaitForChild("CarryService"))
+0016 | local TagHandler = require(Shared:WaitForChild("Misc"):WaitForChild("TagHandler"))
+0017 | local Registry = require(Items.Registry)
+0018 | local Content = require(Items:WaitForChild("Content"))
+0019 | local AddCosmetics = require(Services:WaitForChild("Asset"):WaitForChild("RigService"):WaitForChild("AddCosmetics"))
+0020 | local CarryPair = require(Services:WaitForChild("Items"):WaitForChild("CarryPair"))
+0021 | local Items2 = ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Items")
+0022 | local Mannequin = Items2:WaitForChild("Mannequin")
+0023 | local MannequinClassic = Items2:WaitForChild("MannequinClassic")
+0024 | ReplicatedStorage:WaitForChild("Items")
+0025 | local t = {
+0026 | 	IDs = {},
+0027 | 	Names = {}
+0028 | }
+0029 | local function attachAura(arg1: userdata, arg2: userdata)
+0030 | 	--[[ line: 43 | upvalues: none]]
+0031 | 	local Clone = arg1:Clone()
+0032 | 	Clone.Name = "Aura"
+0033 | 	local Attachment = Instance.new("Attachment")
+0034 | 	Attachment.Name = "AuraMount"
+0035 | 	Attachment.Parent = Clone
+0036 | 	for _, Child in Clone:GetChildren() do
+0037 | 		if Child:IsA("Attachment") then
+0038 | 			Child:AddTag("RelicsAuraAtt")
+0039 | 			local Name = Child.Name
+0040 | 			for _2, Descendant in Child:GetDescendants() do
+0041 | 				if Descendant:IsA("ParticleEmitter") or (Descendant:IsA("Trail") or (Descendant:IsA("Beam") or Descendant:IsA("Bone"))) then
+0042 | 					Descendant:SetAttribute("Class", Name)
+0043 | 					Descendant:AddTag("RelicsAuraFx")
+0044 | 				elseif Descendant:IsA("BasePart") then
+0045 | 					Descendant.Massless = true
+0046 | 				end
+0047 | 			end
+0048 | 		else
+0049 | 			Child:Destroy()
+0050 | 		end
+0051 | 	end
+0052 | 	local Weld = Instance.new("Weld")
+0053 | 	local Attachment2 = arg2:FindFirstChildOfClass("Attachment")
+0054 | 	if Attachment2 then
+0055 | 		Weld.C0 = Attachment2.CFrame
+0056 | 	end
+0057 | 	Weld.Part0 = arg2
+0058 | 	Weld.Part1 = Clone
+0059 | 	Weld.Parent = Clone
+0060 | 	Clone.Transparency = 1
+0061 | 	Clone.Anchored = false
+0062 | 	Clone.Massless = true
+0063 | 	Clone.CanCollide = false
+0064 | 	Clone.CanQuery = false
+0065 | 	Clone.CanTouch = false
+0066 | 	Clone.Parent = arg2
+0067 | end
+0068 | function t.SetIDs(_)
+0069 | 	--[[ line: 92 | upvalues: (ref) Registry, (ref) t]]
+0070 | 	for _2, v1 in Registry.GetAll() do
+0071 | 		t.IDs[v1.Id] = v1.Module
+0072 | 		t.Names[v1.Module.Name] = v1.Module
+0073 | 	end
+0074 | end
+0075 | function t.GetItemFromName(_, arg1)
+0076 | 	--[[ line: 99 | upvalues: (ref) t]]
+0077 | 	return t.Names[arg1]
+0078 | end
+0079 | function t.GetItemFromID(_, arg1)
+0080 | 	--[[ line: 103 | upvalues: (ref) t]]
+0081 | 	return t.IDs[arg1]
+0082 | end
+0083 | function t.GetItemIDFromName(_, arg1)
+0084 | 	--[[ line: 107 | upvalues: (ref) t]]
+0085 | 	return t.Names[arg1]:GetAttribute("ID")
+0086 | end
+0087 | function t.GetItemNameFromID(_, arg1)
+0088 | 	--[[ line: 111 | upvalues: (ref) t]]
+0089 | 	return t.IDs[arg1].Name
+0090 | end
+0091 | function t.GetLookModule(_, arg1)
+0092 | 	--[[ line: 117 | upvalues: (ref) Registry]]
+0093 | 	local Original = arg1:FindFirstChild("Original")
+0094 | 	local Value
+0095 | 	if Original == nil or not Original:IsA("ObjectValue") then
+0096 | 		Value = nil
+0097 | 	else
+0098 | 		Value = Original.Value
+0099 | 	end
+0100 | 	if Value == nil or not Value:IsA("ModuleScript") then return arg1 end
+0101 | 	local TryGetById = Registry.TryGetById(Value:GetAttribute("ID"))
+0102 | 	if TryGetById == nil or table.find(TryGetById.Categories, "Loadout") ~= nil then
+0103 | 		return arg1
+0104 | 	end
+0105 | 	return Value
+0106 | end
+0107 | function t.IsPlayerR15(_)
+0108 | 	--[[ line: 130 | upvalues: (ref) LocalPlayer]]
+0109 | 	return LocalPlayer:GetAttribute("RigType") == "R15"
+0110 | end
+0111 | function t.GetItemType(_: {[any]: any}, arg1: userdata)
+0112 | 	--[[ line: 137 | upvalues: (ref) t, (ref) Registry, (ref) Content]]
+0113 | 	local LookModule = t:GetLookModule(arg1)
+0114 | 	local ById = Registry.GetById(LookModule:GetAttribute("ID"))
+0115 | 	local LookModule2 = require(LookModule)
+0116 | 	if table.find(ById.Categories, "CarryAnimations") then
+0117 | 		return "CarryAnimation"
+0118 | 	end
+0119 | 	if table.find(ById.Categories, "Cosmetics") or table.find(ById.Categories, "Skins") then
+0120 | 		return (LookModule:FindFirstChild("Original") or Content.Has(LookModule, "Client")) and "ItemSkin" or (LookModule2.CosmeticInfo and LookModule2.CosmeticInfo.Unusual and "Unusual" or (LookModule2.CosmeticInfo and LookModule2.CosmeticInfo.Character and "Character" or "Cosmetic"))
+0121 | 	end
+0122 | 	if table.find(ById.Categories, "Emotes") then
+0123 | 		return "Emote"
+0124 | 	end
+0125 | 	if table.find(ById.Categories, "Loadout") then
+0126 | 		return LookModule2.ServerInfo and LookModule2.ServerInfo.Deployable and "Deployable" or (Content.Has(LookModule, "Headgear") and "Headgear" or "Loadout")
+0127 | 	end
+0128 | 	if table.find(ById.Categories, "Nametags") then
+0129 | 		return "Nametag"
+0130 | 	end
+0131 | 	if table.find(ById.Categories, "Perks") then
+0132 | 		return "Perk"
+0133 | 	end
+0134 | 	if table.find(ById.Categories, "Boomboxes") then
+0135 | 		return "Boombox"
+0136 | 	end
+0137 | 	if table.find(ById.Categories, "Collectables") then
+0138 | 		return "Collectable"
+0139 | 	end
+0140 | end
+0141 | function t.DressMannequin(_, arg1, arg2)
+0142 | 	--[[ line: 176 | upvalues: (ref) Content, (ref) MannequinClassic, (ref) Mannequin, (ref) AddCosmetics]]
+0143 | 	local flag
+0144 | 	if arg2 then
+0145 | 		flag = not Content.Has(arg1, "Character")
+0146 | 	else
+0147 | 		flag = Content.Has(arg1, "CharacterClassic")
+0148 | 		if not flag then
+0149 | 			flag = not Content.Has(arg1, "Character")
+0150 | 		end
+0151 | 	end
+0152 | 	local v1
+0153 | 	if flag then
+0154 | 		v1 = MannequinClassic
+0155 | 	else
+0156 | 		v1 = Mannequin
+0157 | 	end
+0158 | 	local Clone = v1:Clone()
+0159 | 	local AddCosmetics2 = AddCosmetics
+0160 | 	local ok, result = pcall(AddCosmetics2, Clone, { arg1:GetAttribute("ID") })
+0161 | 	if not ok then
+0162 | 		Clone:Destroy()
+0163 | 		warn((("[ClientItemService] couldn't dress the mannequin in %*: %*"):format(arg1.Name, result)))
+0164 | 		return nil
+0165 | 	end
+0166 | 	return Clone
+0167 | end
+0168 | function t.GetName(_, arg1)
+0169 | 	--[[ line: 188 | upvalues: none]]
+0170 | 	return require(arg1).AppearanceInfo.Name
+0171 | end
+0172 | function t.GetVisualModel(_, arg1, arg2, arg3)
+0173 | 	--[[ line: 192 | upvalues: (ref) t, (ref) ReplicatedStorage, (copy) EmoteService, (ref) CarryPair, (ref) Content, (ref) attachAura, (ref) ItemLinks, (copy) TagHandler]]
+0174 | 	local LookModule = t:GetLookModule(arg1)
+0175 | 	local IsPlayerR15
+0176 | 	if arg3 == nil then
+0177 | 		IsPlayerR15 = t:IsPlayerR15()
+0178 | 	else
+0179 | 		IsPlayerR15 = arg3 == Enum.HumanoidRigType.R15
+0180 | 	end
+0181 | 	local ItemType = t:GetItemType(LookModule)
+0182 | 	local Clone = nil
+0183 | 	if ItemType == "Emote" then
+0184 | 		if IsPlayerR15 then
+0185 | 			Clone = ReplicatedStorage.Assets.Items.VisualRigR15Emote:Clone()
+0186 | 		else
+0187 | 			Clone = ReplicatedStorage.Assets.Items.VisualRigClassic:Clone()
+0188 | 		end
+0189 | 		if arg2 then
+0190 | 			task.spawn(function()
+0191 | 				--[[ line: 205 | upvalues: (copy) EmoteService, (ref) Clone, (ref) LookModule]]
+0192 | 				EmoteService:SetEmote(Clone, LookModule, false, nil, false)
+0193 | 			end)
+0194 | 		end
+0195 | 	elseif ItemType == "CarryAnimation" then
+0196 | 		local SetFor = CarryPair.SetFor(LookModule, IsPlayerR15)
+0197 | 		if SetFor then
+0198 | 			Clone = CarryPair.Build(SetFor, IsPlayerR15)
+0199 | 		else
+0200 | 			Clone = nil
+0201 | 		end
+0202 | 		if Clone == nil then return nil end
+0203 | 		CarryPair.Pose(Clone, SetFor, not arg2)
+0204 | 	elseif ItemType == "Headgear" then
+0205 | 		Clone = Content.Clone(LookModule, "Headgear")
+0206 | 	elseif ItemType == "Deployable" or ItemType == "ItemSkin" and Content.Has(LookModule, "Client") then
+0207 | 		Clone = Content.Clone(LookModule, "Client")
+0208 | 	elseif ItemType == "Collectable" then
+0209 | 		Clone = LookModule.Visual:Clone()
+0210 | 	elseif ItemType == "Cosmetic" or (ItemType == "Character" or (ItemType == "Unusual" or ItemType == "Boombox")) then
+0211 | 		if LookModule:FindFirstChild("Aura") then
+0212 | 			local ItemFromID = t:GetItemFromID(239)
+0213 | 			Clone = Content.Clone(ItemFromID, IsPlayerR15 and "Character" or "CharacterClassic")
+0214 | 			local attachAura2 = attachAura
+0215 | 			local Aura = LookModule.Aura
+0216 | 			local Boombox
+0217 | 			if Clone:FindFirstChild("Torso") then
+0218 | 				Boombox = Clone.Torso.Boombox
+0219 | 			else
+0220 | 				Boombox = Clone.UpperTorso.Boombox
+0221 | 			end
+0222 | 			attachAura2(Aura, Boombox)
+0223 | 		elseif ItemType == "Cosmetic" or ItemType == "Unusual" then
+0224 | 			Clone = t:DressMannequin(LookModule, IsPlayerR15)
+0225 | 		elseif IsPlayerR15 and Content.Has(LookModule, "Character") or not Content.Has(LookModule, "CharacterClassic") then
+0226 | 			Clone = Content.Clone(LookModule, "Character")
+0227 | 		else
+0228 | 			Clone = Content.Clone(LookModule, "CharacterClassic")
+0229 | 		end
+0230 | 		if Clone == nil then return nil end
+0231 | 		local LookModule2 = require(LookModule)
+0232 | 		if arg2 and LookModule2.AppearanceInfo.CameraType == "Back" then
+0233 | 			if Clone:FindFirstChild("LowerTorso") then
+0234 | 				Clone.LowerTorso.Root.C0 = CFrame.Angles(0, 3.141592653589793, 0) * Clone.LowerTorso.Root.C0
+0235 | 			else
+0236 | 				Clone.HumanoidRootPart.TorsoRot.C0 = CFrame.Angles(0, 3.141592653589793, 0) * Clone.HumanoidRootPart.TorsoRot.C0
+0237 | 			end
+0238 | 		end
+0239 | 		if not Clone.PrimaryPart then
+0240 | 			Clone.PrimaryPart = Clone:FindFirstChild("HumanoidRootPart")
+0241 | 		end
+0242 | 		if Clone:FindFirstChild("Humanoid") then
+0243 | 			Clone.Humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+0244 | 			Clone.Humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+0245 | 		end
+0246 | 	elseif ItemType == "Loadout" or ItemType == "ItemSkin" then
+0247 | 		if Content.Has(LookModule, "Headgear") then
+0248 | 			return Content.Clone(LookModule, "Headgear")
+0249 | 		end
+0250 | 		if ItemType == "ItemSkin" then
+0251 | 			Clone = ItemLinks.ToolFor(LookModule:FindFirstChild("Original").Value:GetAttribute("ID")).Variants[LookModule.Name].Character.Tool:Clone()
+0252 | 		elseif LookModule:FindFirstChild("Visual") then
+0253 | 			Clone = LookModule.Visual:Clone()
+0254 | 		elseif ItemLinks.ToolFor(LookModule:GetAttribute("ID")) then
+0255 | 			Clone = ItemLinks.ToolFor(LookModule:GetAttribute("ID")).Variants.Default.Character.Tool:Clone()
+0256 | 		end
+0257 | 		Clone.PrimaryPart = Clone.Handle
+0258 | 		Clone:PivotTo(Clone.Handle.CFrame)
+0259 | 		local BoundingBox, v1 = Clone:GetBoundingBox()
+0260 | 		local Part = Instance.new("Part")
+0261 | 		Part.Anchored = true
+0262 | 		Part.Transparency = 1
+0263 | 		Part.CFrame = BoundingBox
+0264 | 		Part.Size = v1
+0265 | 		Part.Parent = Clone
+0266 | 		Clone.PrimaryPart = Part
+0267 | 		local Weld = Instance.new("Weld")
+0268 | 		Weld.C0 = Part.CFrame:inverse()
+0269 | 		Weld.C1 = Clone.Handle.CFrame:inverse()
+0270 | 		Weld.Part0 = Part
+0271 | 		Weld.Part1 = Clone.Handle
+0272 | 		Weld.Parent = Clone.Handle
+0273 | 	elseif ItemType == "Perk" then
+0274 | 		Clone = Content.Clone(LookModule, IsPlayerR15 and "Character" or "CharacterClassic")
+0275 | 		if not Clone.PrimaryPart then
+0276 | 			Clone.PrimaryPart = Clone:FindFirstChild("HumanoidRootPart")
+0277 | 		end
+0278 | 	elseif ItemType == "Nametag" then
+0279 | 		local tagHandler = TagHandler.new({
+0280 | 			Module = LookModule,
+0281 | 			ScaleType = TagHandler.ScaleTypes.XY,
+0282 | 			ZIndexMode = TagHandler.ZIndexModes.Global,
+0283 | 			GlobalTransparency = false,
+0284 | 			InitialBind = true,
+0285 | 			InitialInstancesEnabled = true,
+0286 | 			PadShortText = true
+0287 | 		})
+0288 | 		tagHandler:Initialize()
+0289 | 		tagHandler:SetText(game.Players.LocalPlayer.DisplayName)
+0290 | 		tagHandler.Frame.Size = UDim2.new(1, 0, 1, 0)
+0291 | 		if arg2 then
+0292 | 			if IsPlayerR15 then
+0293 | 				Clone = ReplicatedStorage.Assets.Items.VisualRig:Clone()
+0294 | 			else
+0295 | 				Clone = ReplicatedStorage.Assets.Items.VisualRigClassic:Clone()
+0296 | 			end
+0297 | 			local Clone2 = script.PlayerInfo:Clone()
+0298 | 			Clone2.Parent = Clone
+0299 | 			Clone2.Adornee = Clone
+0300 | 			Clone2.Enabled = true
+0301 | 			tagHandler.Frame.Size = UDim2.new(1, 0, 1, 0)
+0302 | 			tagHandler.Frame.AnchorPoint = Vector2.new(0.5, 0.5)
+0303 | 			tagHandler.Frame.Position = UDim2.new(0.5, 0, 0.5, 0)
+0304 | 			tagHandler.Frame.Parent = Clone2
+0305 | 		else
+0306 | 			tagHandler.Frame.ZIndex = 40
+0307 | 			Clone = tagHandler
+0308 | 		end
+0309 | 	end
+0310 | 	return Clone
+0311 | end
+0312 | function t.ClearViewport(_, arg1)
+0313 | 	--[[ line: 335 | upvalues: none]]
+0314 | 	local WorldModel = arg1:FindFirstChildOfClass("WorldModel")
+0315 | 	if WorldModel then
+0316 | 		WorldModel:Destroy()
+0317 | 	end
+0318 | 	local Frame = arg1:FindFirstChild("Frame")
+0319 | 	if Frame then
+0320 | 		Frame:Destroy()
+0321 | 	end
+0322 | 	arg1.CurrentCamera = nil
+0323 | end
+0324 | function t.CreateViewport(_, arg1, arg2)
+0325 | 	--[[ line: 347 | upvalues: (ref) t, (copy) EmoteService]]
+0326 | 	local WorldModel
+0327 | 	if arg2:FindFirstChildOfClass("WorldModel") then
+0328 | 		WorldModel = arg2:FindFirstChildOfClass("WorldModel")
+0329 | 		WorldModel:ClearAllChildren()
+0330 | 	else
+0331 | 		WorldModel = nil
+0332 | 	end
+0333 | 	if arg2:FindFirstChild("Frame") then
+0334 | 		arg2.Frame:Destroy()
+0335 | 	end
+0336 | 	if arg1 then
+0337 | 		local LookModule = t:GetLookModule(arg1)
+0338 | 		local WorldModel2 = WorldModel or Instance.new("WorldModel")
+0339 | 		local Camera = Instance.new("Camera")
+0340 | 		local ItemType = t:GetItemType(LookModule)
+0341 | 		local VisualModel = t:GetVisualModel(LookModule)
+0342 | 		local LookModule2 = require(LookModule)
+0343 | 		local num = 30
+0344 | 		if VisualModel and typeof(VisualModel) == "Instance" then
+0345 | 			if ItemType == "Cosmetic" or (ItemType == "Boombox" or (ItemType == "Character" or ItemType == "Unusual")) then
+0346 | 				if LookModule2.AppearanceInfo.CameraType == "Head" then
+0347 | 					Camera.CFrame = CFrame.new(0, 1.65, 0) * CFrame.new((VisualModel.PrimaryPart.CFrame * CFrame.new(0.85, -0.51, -5.1)).p, VisualModel.PrimaryPart.CFrame.p)
+0348 | 				elseif LookModule2.AppearanceInfo.CameraType == "Back" then
+0349 | 					Camera.CFrame = CFrame.new(0, 0.34, 0) * CFrame.new((VisualModel.PrimaryPart.CFrame * CFrame.new(4.25, 1.7, 8.5)).p, VisualModel.PrimaryPart.CFrame.p)
+0350 | 				else
+0351 | 					Camera.CFrame = CFrame.new(0, 0.34, 0) * CFrame.new((VisualModel.PrimaryPart.CFrame * CFrame.new(4.25, 1.7, -8.5)).p, VisualModel.PrimaryPart.CFrame.p)
+0352 | 				end
+0353 | 			elseif LookModule2.AppearanceInfo.ViewInfo then
+0354 | 				Camera.CFrame = VisualModel.PrimaryPart.CFrame * LookModule2.AppearanceInfo.ViewInfo.CFrame
+0355 | 				num = LookModule2.AppearanceInfo.ViewInfo.FieldOfView
+0356 | 			else
+0357 | 				Camera.CFrame = CFrame.new(0, 0.34, 0) * CFrame.new((VisualModel.PrimaryPart.CFrame * CFrame.new(4.25, 1.7, -8.5)).p, VisualModel.PrimaryPart.CFrame.p)
+0358 | 			end
+0359 | 			VisualModel.Parent = WorldModel2
+0360 | 		elseif VisualModel and VisualModel.Frame then
+0361 | 			VisualModel.Frame.Parent = arg2
+0362 | 			VisualModel.Frame.Name = "Frame"
+0363 | 		end
+0364 | 		Camera.FieldOfView = num
+0365 | 		WorldModel2.Parent = arg2
+0366 | 		Camera.Parent = WorldModel2
+0367 | 		arg2.CurrentCamera = Camera
+0368 | 		if t:GetItemType(LookModule) == "Emote" then
+0369 | 			EmoteService:SetEmote(VisualModel, LookModule, true)
+0370 | 		end
+0371 | 	end
+0372 | end
+0373 | function t.SetIcon(_, arg1, arg2)
+0374 | 	--[[ line: 402 | upvalues: none]]
+0375 | 	local module = require(arg1)
+0376 | 	if module.AppearanceInfo and module.AppearanceInfo.Icon then
+0377 | 		arg2.Image = "rbxassetid://" .. module.AppearanceInfo.Icon
+0378 | 	else
+0379 | 		arg2.Image = "rbxassetid://15818765746"
+0380 | 	end
+0381 | end
+0382 | t:SetIDs()
+0383 | return t
+
+==================================================
+MATCH #6
+PATH: ReplicatedStorage.Services.Items.DeployableService
+CLASS: ModuleScript
+SCORE: 40
+LINES: 273
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local t = {
+0004 | 	Deployables = {}
+0005 | }
+0006 | local ReplicatedStorage = game:GetService("ReplicatedStorage")
+0007 | local LocalPlayer = game:GetService("Players").LocalPlayer
+0008 | local Items = ReplicatedStorage:WaitForChild("Items")
+0009 | local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+0010 | local Services = ReplicatedStorage:WaitForChild("Services")
+0011 | workspace:WaitForChild("Effects"):WaitForChild("Deployables")
+0012 | local PopupService = require(Services.UI.PopupService)
+0013 | local GameUIService = require(ReplicatedStorage.Services.UI.GameUIService)
+0014 | local Registry = require(ReplicatedStorage.Items.Registry)
+0015 | local Content = require(Items:WaitForChild("Content"))
+0016 | local t2 = {}
+0017 | for _, v1 in Registry.GetByCategory("Loadout") do
+0018 | 	local Module = require(v1.Module)
+0019 | 	if Module.ServerInfo and Module.ServerInfo.Deployable then
+0020 | 		t2[v1.Module.Name] = v1.Module
+0021 | 	end
+0022 | end
+0023 | function t.Get(_, arg1)
+0024 | 	--[[ line: 35 | upvalues: (ref) t]]
+0025 | 	for _2, v1 in t.Deployables do
+0026 | 		if v1.Tag == arg1 then return v1 end
+0027 | 	end
+0028 | end
+0029 | function t.Build(_, arg1, arg2, arg3, arg4, arg5)
+0030 | 	--[[ line: 43 | upvalues: (ref) Registry, (ref) Content, (ref) t, (ref) GameUIService]]
+0031 | 	local Module = Registry.GetById(arg2).Module
+0032 | 	if Module then
+0033 | 		arg1:WaitForChild("BoundingBox").CanCollide = false
+0034 | 		local result
+0035 | 		if arg3 then
+0036 | 			result = Registry.TryGetById(arg3)
+0037 | 		else
+0038 | 			result = nil
+0039 | 		end
+0040 | 		local result2
+0041 | 		if result then
+0042 | 			result2 = Content.Clone(result.Module, "Client")
+0043 | 		else
+0044 | 			result2 = nil
+0045 | 		end
+0046 | 		local result3 = result2 or Content.Clone(Module, "Client")
+0047 | 		if result3 then
+0048 | 			result3.Parent = arg1
+0049 | 			result3:PivotTo(arg1.PrimaryPart.CFrame)
+0050 | 			local Module2 = require(Module)
+0051 | 			local result4 = require(Module:WaitForChild("Modules"):WaitForChild("Client")).new(result3)
+0052 | 			result4.Config = Module2
+0053 | 			if result4.Settings then
+0054 | 				local t3 = {}
+0055 | 				for v1, v2 in result4.Config.Upgrades do
+0056 | 					if table.find(arg4, v1) then
+0057 | 						local DeployableModifiers = v2.DeployableModifiers
+0058 | 						if DeployableModifiers then
+0059 | 							if DeployableModifiers.Set then
+0060 | 								for v3, v4 in DeployableModifiers.Set do
+0061 | 									result4.Settings[v3] = v4
+0062 | 								end
+0063 | 							end
+0064 | 							if DeployableModifiers.Add then
+0065 | 								for v3, v4 in DeployableModifiers.Add do
+0066 | 									local Settings = result4.Settings
+0067 | 									Settings[v3] = Settings[v3] + v4
+0068 | 								end
+0069 | 							end
+0070 | 							local Multipliers = DeployableModifiers.Multipliers or DeployableModifiers.Multiply
+0071 | 							if Multipliers then
+0072 | 								for v3, v4 in Multipliers do
+0073 | 									if not t3[v3] then
+0074 | 										t3[v3] = 1
+0075 | 									end
+0076 | 									t3[v3] = t3[v3] + (v4 - 1)
+0077 | 								end
+0078 | 							end
+0079 | 						end
+0080 | 					end
+0081 | 				end
+0082 | 				for v1, v2 in t3 do
+0083 | 					local Settings = result4.Settings
+0084 | 					Settings[v1] = Settings[v1] * v2
+0085 | 				end
+0086 | 			end
+0087 | 			if result4.SetUpgrades then
+0088 | 				result4:SetUpgrades(arg4)
+0089 | 			end
+0090 | 			result4.Tag = arg1:GetAttribute("Tag")
+0091 | 			result4.BoostMultiplier = 1
+0092 | 			local MaxUses = arg1:GetAttribute("MaxUses")
+0093 | 			if MaxUses and result4.MaxUses then
+0094 | 				result4.MaxUses = MaxUses
+0095 | 				result4.UsesLeft = MaxUses
+0096 | 			end
+0097 | 			result4.Owner = arg5
+0098 | 			arg1:SetAttribute("Owner", arg5)
+0099 | 			table.insert(t.Deployables, result4)
+0100 | 			task.spawn(function()
+0101 | 				--[[ line: 122 | upvalues: (copy) result4]]
+0102 | 				result4:Build()
+0103 | 			end)
+0104 | 			GameUIService:SetType("Deployables", "Add", result4)
+0105 | 		else
+0106 | 			warn((("[DeployableService] no client model for deployable %* (skin %*)"):format(arg2, arg3)))
+0107 | 		end
+0108 | 	else
+0109 | 		return
+0110 | 	end
+0111 | end
+0112 | function t.GetDeployableFromTag(_, arg1)
+0113 | 	--[[ line: 131 | upvalues: (ref) t]]
+0114 | 	for _2, v1 in t.Deployables do
+0115 | 		if v1.Tag == arg1 then return v1 end
+0116 | 	end
+0117 | end
+0118 | local function forget(arg1)
+0119 | 	--[[ line: 140 | upvalues: (ref) t]]
+0120 | 	local index = table.find(t.Deployables, arg1)
+0121 | 	if index then
+0122 | 		table.remove(t.Deployables, index)
+0123 | 	end
+0124 | 	if arg1.InteractUI and arg1.InteractUI.Parent then
+0125 | 		arg1.InteractUI:Destroy()
+0126 | 	end
+0127 | 	if arg1.Model and arg1.Model.Parent then
+0128 | 		arg1.Model:Destroy()
+0129 | 	end
+0130 | end
+0131 | function t.Boost(_, arg1, arg2, arg3)
+0132 | 	--[[ line: 153 | upvalues: (ref) t]]
+0133 | 	local now = tick()
+0134 | 	local DeployableFromTag = t:GetDeployableFromTag(arg1)
+0135 | 	if DeployableFromTag ~= nil then
+0136 | 		DeployableFromTag.LastBoosted = now
+0137 | 		DeployableFromTag.BoostMultiplier = arg2
+0138 | 		task.spawn(function()
+0139 | 			--[[ line: 162 | upvalues: (copy) arg3, (ref) DeployableFromTag, (ref) now]]
+0140 | 			task.wait(arg3)
+0141 | 			if DeployableFromTag.LastBoosted == now then
+0142 | 				DeployableFromTag.LastBoosted = nil
+0143 | 				DeployableFromTag.BoostMultiplier = 1
+0144 | 			end
+0145 | 		end)
+0146 | 	end
+0147 | end
+0148 | Remotes.Items.Deployables:WaitForChild("DeployableBoosted").OnClientEvent:Connect(function(...)
+0149 | 	--[[ line: 172 | upvalues: (ref) t]]
+0150 | 	t:Boost(...)
+0151 | end)
+0152 | Remotes.Items.Deployables:WaitForChild("DeployableCreated").OnClientEvent:Connect(function(arg1, arg2, arg3, arg4, arg5)
+0153 | 	--[[ line: 180 | upvalues: (ref) Registry, (ref) t, (ref) forget]]
+0154 | 	local TryGetById = Registry.TryGetById(arg2)
+0155 | 	if TryGetById == nil then return end
+0156 | 	local Name = TryGetById.Module.Name
+0157 | 	local DeployableFromTag = t:GetDeployableFromTag(arg1)
+0158 | 	if DeployableFromTag then
+0159 | 		if DeployableFromTag.Model and (DeployableFromTag.Model.Parent and DeployableFromTag.Model.Parent.Name == Name) then
+0160 | 			return
+0161 | 		end
+0162 | 		forget(DeployableFromTag)
+0163 | 	end
+0164 | 	local now = tick()
+0165 | 	local v1 = nil
+0166 | 	while true do
+0167 | 		for _, Child in workspace.Effects.Deployables:GetChildren() do
+0168 | 			if Child:GetAttribute("Tag") == arg1 and Child.Name == Name then
+0169 | 				v1 = Child
+0170 | 				break
+0171 | 			end
+0172 | 		end
+0173 | 		if not v1 then
+0174 | 			task.wait(0.1)
+0175 | 		end
+0176 | 		if v1 or tick() - now >= 10 then
+0177 | 			if v1 then
+0178 | 				t:Build(v1, arg2, arg3, arg4, arg5)
+0179 | 			end
+0180 | 			return
+0181 | 		end
+0182 | 	end
+0183 | end)
+0184 | Remotes.Items.Deployables:WaitForChild("DeployableDestroyed").OnClientEvent:Connect(function(arg1)
+0185 | 	--[[ line: 217 | upvalues: (ref) t]]
+0186 | 	for v1, v2 in t.Deployables do
+0187 | 		if v2.Tag == arg1 then
+0188 | 			table.remove(t.Deployables, v1)
+0189 | 			return
+0190 | 		end
+0191 | 	end
+0192 | end)
+0193 | Remotes.Items.Deployables:WaitForChild("DeployableUsed").OnClientEvent:Connect(function(arg1, ...)
+0194 | 	--[[ line: 226 | upvalues: (ref) t]]
+0195 | 	for _, v1 in t.Deployables do
+0196 | 		if v1.Tag == arg1 then
+0197 | 			if v1.Use then
+0198 | 				v1:Use(...)
+0199 | 			end
+0200 | 			return
+0201 | 		end
+0202 | 	end
+0203 | end)
+0204 | Remotes.Items.Deployables:WaitForChild("DeployableUsesChanged").OnClientEvent:Connect(function(arg1, arg2)
+0205 | 	--[[ line: 237 | upvalues: (ref) t, (ref) LocalPlayer]]
+0206 | 	for _, v1 in t.Deployables do
+0207 | 		if v1.Tag == arg1 then
+0208 | 			v1.UsesLeft = arg2
+0209 | 			if v1.Owner == LocalPlayer.Name then
+0210 | 				return
+0211 | 			elseif arg2 == 0 then
+0212 | 				if not v1.RepairUI then
+0213 | 					local Clone = script.Repair:Clone()
+0214 | 					Clone.Adornee = v1.Model.PrimaryPart
+0215 | 					Clone.Parent = v1.Model
+0216 | 					v1.RepairUI = Clone
+0217 | 				end
+0218 | 				v1.RepairUI.Enabled = true
+0219 | 				return
+0220 | 			elseif v1.RepairUI then
+0221 | 				v1.RepairUI.Enabled = false
+0222 | 			end
+0223 | 			return
+0224 | 		end
+0225 | 	end
+0226 | end)
+0227 | local v1 = nil
+0228 | task.spawn(function()
+0229 | 	--[[ line: 261 | upvalues: (ref) LocalPlayer, (ref) t, (ref) v1, (ref) PopupService]]
+0230 | 	while true do
+0231 | 		local Character = LocalPlayer.Character
+0232 | 		local flag = Character and (Character:FindFirstChild("Humanoid") and Character.Humanoid.Health ~= 0) and true or false
+0233 | 		local result = task.wait(0.1)
+0234 | 		local v2, Parent = nil
+0235 | 		for v3, v4 in t.Deployables do
+0236 | 			if v4.Model and v4.Model.Parent then
+0237 | 				pcall(function()
+0238 | 					--[[ line: 282 | upvalues: (copy) v4, (copy) result]]
+0239 | 					v4:Update(result)
+0240 | 				end)
+0241 | 				if flag and (not v4.Building and v4.Model.Parent.Name == "Teleporter") then
+0242 | 					if not v4.BoundingBox then
+0243 | 						local Parent2 = v4.Model.Parent
+0244 | 						if Parent2 then
+0245 | 							v4.BoundingBox = Parent2:FindFirstChild("BoundingBox")
+0246 | 						end
+0247 | 					end
+0248 | 					if v4.BoundingBox then
+0249 | 						local magnitude = (v4.BoundingBox.Position - Character.PrimaryPart.Position).magnitude
+0250 | 						if magnitude <= 8 and (not v2 or magnitude < v2) then
+0251 | 							Parent = v4.Model.Parent
+0252 | 							v2 = magnitude
+0253 | 						end
+0254 | 					end
+0255 | 				end
+0256 | 			else
+0257 | 				if v4.InteractUI and v4.InteractUI.Parent then
+0258 | 					v4.InteractUI:Destroy()
+0259 | 				end
+0260 | 				table.remove(t.Deployables, v3)
+0261 | 			end
+0262 | 		end
+0263 | 		if Parent and v1 ~= Parent then
+0264 | 			v1 = Parent
+0265 | 			PopupService:SetActive("Teleporter", true)
+0266 | 			PopupService:Set("Teleporter", Parent)
+0267 | 		elseif not Parent then
+0268 | 			v1 = nil
+0269 | 			PopupService:SetActive("Teleporter", false)
+0270 | 		end
+0271 | 	end
+0272 | end)
+0273 | return t
+ROOT: ReplicatedStorage.Objects.Game
+
+==================================================
+MATCH #7
+PATH: ReplicatedStorage.Objects.Game.Character.Rig
+CLASS: ModuleScript
+SCORE: 10
+LINES: 392
+MODE: RELEVANT EXCERPTS
+==================================================
+
+----- LINES 98-193 -----
+0098 | end
+0099 | function t.GetCosmetics(arg1)
+0100 | 	--[[ line: 110 | upvalues: none]]
+0101 | 	return arg1.Cosmetics
+0102 | end
+0103 | function t.GetRigModel(arg1)
+0104 | 	--[[ line: 114 | upvalues: none]]
+0105 | 	if arg1.Rig then
+0106 | 		return arg1.Rig.Model
+0107 | 	end
+0108 | end
+0109 | function t.GetRig(arg1)
+0110 | 	--[[ line: 120 | upvalues: none]]
+0111 | 	return arg1.Rig
+0112 | end
+0113 | function t.GetGear(arg1)
+0114 | 	--[[ line: 125 | upvalues: (ref) ActionTypes, (ref) ItemLinks, (ref) ClientItemService]]
+0115 | 	local t2 = {}
+0116 | 	for _2, v1 in arg1.Actions do
+0117 | 		local v2 = nil
+0118 | 		for _3, v3 in { ActionTypes.NightVisionGoggles, ActionTypes.Headlamp } do
+0119 | 			if v1 == v3:GetAttribute("ID") then
+0120 | 				v2 = v3
+0121 | 				break
+0122 | 			end
+0123 | 		end
+0124 | 		local ItemOf = ItemLinks.ItemOf(v2)
+0125 | 		if ItemOf then
+0126 | 			local v3 = nil
+0127 | 			for _3, v4 in arg1.ToolSkins do
+0128 | 				local ItemFromID = ClientItemService:GetItemFromID(v4)
+0129 | 				if ItemFromID and (ItemFromID:FindFirstChild("Original") and ItemFromID.Original.Value:GetAttribute("ID") == ItemOf) then
+0130 | 					v3 = v4
+0131 | 				end
+0132 | 			end
+0133 | 			table.insert(t2, v3 or ItemOf)
+0134 | 		end
+0135 | 	end
+0136 | 	return t2
+0137 | end
+0138 | function t.BuildRig(arg1)
+0139 | 	--[[ line: 150 | upvalues: (ref) Settings, (ref) RigService]]
+0140 | 	if arg1.Built then
+0141 | 		return
+0142 | 	elseif arg1.Cosmetics and (arg1.RigTerm and (arg1.Actions and (arg1.ToolSkins and arg1.Boombox))) then
+0143 | 		arg1.Built = true
+0144 | 		if arg1.RigTerm == Enum.HumanoidRigType.R15 and Settings.Get("R15Enabled") == false then
+0145 | 			arg1.RigTerm = Enum.HumanoidRigType.R6
+0146 | 		end
+0147 | 		local RigService2 = RigService
+0148 | 		arg1.Rig = RigService2:SetRig(arg1.Character, arg1.RigTerm or Enum.HumanoidRigType.R6, arg1.Cosmetics, arg1:GetGear(), arg1.Boombox)
+0149 | 		if arg1.Rig.Model:GetAttribute("Hidden") then
+0150 | 			arg1.Rig.Model:SetAttribute("Hidden", nil)
+0151 | 			for _2, Descendant in arg1.Rig.Model:GetDescendants() do
+0152 | 				if Descendant:IsA("BasePart") then
+0153 | 					Descendant.LocalTransparencyModifier = 0
+0154 | 				elseif Descendant:IsA("Decal") then
+0155 | 					Descendant.Transparency = Descendant:GetAttribute("OldTransparency") or 0
+0156 | 				end
+0157 | 			end
+0158 | 		end
+0159 | 		if arg1.Rig.Model:FindFirstChild("Head") and (arg1.Rig.Model.Head:GetAttribute("DontShowFPCharacter") and (arg1.DataRegistry and arg1.DataRegistry.Set)) then
+0160 | 			arg1.DataRegistry:Set("DontShowFPCharacter", true)
+0161 | 		end
+0162 | 		arg1.Joints = {}
+0163 | 		for _2, Child in arg1.Rig.Model:WaitForChild("Joints"):GetChildren() do
+0164 | 			table.insert(arg1.Joints, Child)
+0165 | 		end
+0166 | 		arg1.Parts = {}
+0167 | 		for _2, Child in arg1.Rig.Model:GetChildren() do
+0168 | 			if Child:IsA("BasePart") then
+0169 | 				table.insert(arg1.Parts, Child)
+0170 | 			end
+0171 | 		end
+0172 | 		if arg1.Rig.Humanoid.RigType == Enum.HumanoidRigType.R15 then
+0173 | 			arg1.R15 = true
+0174 | 		else
+0175 | 			arg1.R15 = false
+0176 | 		end
+0177 | 		if arg1.Parent then
+0178 | 			if arg1.Parent.Joints then
+0179 | 				arg1.Parent.Joints:SetJoints()
+0180 | 				arg1.Parent.Joints:EnableJoints()
+0181 | 			end
+0182 | 			if arg1.Parent.Camera then
+0183 | 				arg1.Parent.Camera:SetJoints()
+0184 | 			end
+0185 | 			if arg1.Parent.Animations then
+0186 | 				arg1.Parent.Animations:SetRig(arg1.Rig)
+0187 | 			end
+0188 | 		end
+0189 | 		arg1:ApplyCustomImage()
+0190 | 	end
+0191 | end
+0192 | function t.ApplyCustomImage(arg1)
+0193 | 	--[[ line: 213 | upvalues: (ref) Services2]]
+
+==================================================
+MATCH #8
+PATH: ReplicatedStorage.Objects.Game.Character.Animations
+CLASS: ModuleScript
+SCORE: 10
+LINES: 591
+MODE: RELEVANT EXCERPTS
+==================================================
+
+----- LINES 36-205 -----
+0036 | 		task.spawn(function()
+0037 | 			--[[ line: 49 | upvalues: (copy) arg1]]
+0038 | 			repeat
+0039 | 				task.wait()
+0040 | 			until arg1.Humanoid or (arg1.Character == nil or arg1.Character.Parent == nil)
+0041 | 			local arg2 = arg1
+0042 | 			arg2:SetModule(arg1.Parent.Module.AnimationModule)
+0043 | 		end)
+0044 | 	end
+0045 | end
+0046 | function t.SetRig(arg1, arg2)
+0047 | 	--[[ line: 56 | upvalues: none]]
+0048 | 	arg1.Humanoid = arg2.Model:FindFirstChildOfClass("Humanoid")
+0049 | end
+0050 | function t.RegistryTermUpdated(arg1: {[any]: any}, arg2: string)
+0051 | 	--[[ line: 60 | upvalues: (ref) EmoteService, (ref) ClientItemService, (ref) GameUIService, (ref) CarryService, (ref) VehicleService]]
+0052 | 	if arg2 == "AnimationType" and not (arg1.Parent.Module and arg1.Parent.Module:FindFirstChild("AnimationModule")) then
+0053 | 		arg1:SetAnimationType(arg1.DataRegistry:Get(arg2))
+0054 | 		return
+0055 | 	end
+0056 | 	if arg2 == "Emote" then
+0057 | 		if arg1.Emote then
+0058 | 			arg1.Emote:Deactivate()
+0059 | 			arg1.Emote = nil
+0060 | 		end
+0061 | 		local Get = arg1.DataRegistry:Get(arg2)
+0062 | 		if Get == 0 then
+0063 | 			return
+0064 | 		elseif Get and Get ~= 0 then
+0065 | 			local EmoteService2 = EmoteService
+0066 | 			arg1.Emote = EmoteService2:SetEmote(arg1.Character, ClientItemService:GetItemFromID(Get), false, arg1, nil, arg1.Parent.Rig:GetRigModel())
+0067 | 			if arg1.Parent and arg1.Parent.Local then
+0068 | 				arg1.Parent.ToolProfile:Equip(arg1.Parent.ToolProfile:EquipKeyToIndex("Weaponless"))
+0069 | 			end
+0070 | 		else
+0071 | 			return
+0072 | 		end
+0073 | 		return
+0074 | 	end
+0075 | 	if arg2 == "State" then
+0076 | 		local State = arg1.DataRegistry:Get("State") or "Inert"
+0077 | 		arg1:SetState(arg1.Emote and "Inert" or State)
+0078 | 		return
+0079 | 	end
+0080 | 	if arg2 == "Carrying" then
+0081 | 		if arg1.Carry then
+0082 | 			arg1.Carry:Deactivate()
+0083 | 			arg1.Carry = nil
+0084 | 		end
+0085 | 		local Carrying = arg1.DataRegistry:Get("Carrying")
+0086 | 		if Carrying == 0 then
+0087 | 			if arg1.Parent.Local then
+0088 | 				GameUIService:SetType("Interact", "Carrying", false)
+0089 | 			end
+0090 | 			return
+0091 | 		else
+0092 | 			if arg1.Parent.Local then
+0093 | 				GameUIService:SetType("Interact", "Carrying", true)
+0094 | 			end
+0095 | 			local CarryItem = arg1.DataRegistry:Get("CarryItem")
+0096 | 			if CarryItem and CarryItem ~= 0 then
+0097 | 				local CarryService2 = CarryService
+0098 | 				arg1.Carry = CarryService2:SetCarry(arg1.Character, ClientItemService:GetItemFromID(CarryItem), false, arg1, Carrying, arg1.Parent.Rig:GetRigModel())
+0099 | 			else
+0100 | 				local CarryService2 = CarryService
+0101 | 				arg1.Carry = CarryService2:SetCarry(arg1.Character, script.DefaultCarry, false, arg1, Carrying, arg1.Parent.Rig:GetRigModel())
+0102 | 			end
+0103 | 			if arg1.Parent and arg1.Parent.Local then
+0104 | 				arg1.Parent.ToolProfile:Equip(arg1.Parent.ToolProfile:EquipKeyToIndex("Weaponless"))
+0105 | 			end
+0106 | 		end
+0107 | 		return
+0108 | 	end
+0109 | 	if arg2 == "Carried" then
+0110 | 		if arg1.Carry then
+0111 | 			arg1.Carry:Deactivate()
+0112 | 			local CarryCharacterPrimaryPart = arg1.Carry.CarryCharacterPrimaryPart
+0113 | 			arg1.Carry = nil
+0114 | 			for _, Child in workspace.Players:GetChildren() do
+0115 | 				local CarryWeld = Child:FindFirstChild("CarryWeld")
+0116 | 				if CarryWeld and CarryWeld.Part1 == arg1.Character.PrimaryPart then
+0117 | 					CarryWeld.Enabled = false
+0118 | 				end
+0119 | 			end
+0120 | 			task.spawn(function()
+0121 | 				--[[ line: 124 | upvalues: (copy) CarryCharacterPrimaryPart, (copy) arg1]]
+0122 | 				if CarryCharacterPrimaryPart and arg1.Parent.Local then
+0123 | 					local cFrame = CarryCharacterPrimaryPart.CFrame
+0124 | 					local num = 0
+0125 | 					repeat
+0126 | 						arg1.Character.PrimaryPart.CFrame = CFrame.new(cFrame.X, arg1.Character.PrimaryPart.CFrame.Y, cFrame.Z) * (cFrame - cFrame.p)
+0127 | 						task.wait()
+0128 | 						num = num + 1
+0129 | 					until not arg1.Character.PrimaryPart or (num >= 6 or arg1.Carry)
+0130 | 				end
+0131 | 			end)
+0132 | 		end
+0133 | 		local Carried = arg1.DataRegistry:Get("Carried")
+0134 | 		if Carried == 0 then
+0135 | 			return
+0136 | 		else
+0137 | 			local num = tonumber(string.split(Carried, ":")[2])
+0138 | 			if num and num ~= 0 then
+0139 | 				local CarryService2 = CarryService
+0140 | 				arg1.Carry = CarryService2:SetCarry(arg1.Character, ClientItemService:GetItemFromID(num), false, arg1, nil, arg1.Parent.Rig:GetRigModel())
+0141 | 			else
+0142 | 				local CarryService2 = CarryService
+0143 | 				arg1.Carry = CarryService2:SetCarry(arg1.Character, script.DefaultCarry, false, arg1, nil, arg1.Parent.Rig:GetRigModel())
+0144 | 			end
+0145 | 			if arg1.Carry then
+0146 | 				local num2 = tonumber(string.split(Carried, ":")[1])
+0147 | 				for _, Child in workspace.Players:GetChildren() do
+0148 | 					if Child:GetAttribute("Tag") == num2 then
+0149 | 						arg1.Carry.CarryCharacterPrimaryPart = Child.PrimaryPart
+0150 | 					end
+0151 | 				end
+0152 | 			end
+0153 | 		end
+0154 | 		return
+0155 | 	end
+0156 | 	if arg2 == "Seated" then
+0157 | 		if arg1.Vehicle then
+0158 | 			arg1.Vehicle:Exit(arg1.Character)
+0159 | 			arg1.Vehicle = nil
+0160 | 		end
+0161 | 		local Seated = arg1.DataRegistry:Get("Seated")
+0162 | 		if Seated and Seated ~= 0 then
+0163 | 			local parts = string.split(Seated, ":")
+0164 | 			local VehicleService2 = VehicleService
+0165 | 			arg1.Vehicle = VehicleService2:Get((tonumber(parts[1])))
+0166 | 			arg1.Vehicle:Enter(arg1.Character, arg1.Parent.Rig:GetRigModel(), parts[2], arg1.DataRegistry)
+0167 | 			if arg1.Parent.Local then
+0168 | 				GameUIService:SetType("Interact", "Vehicle", true)
+0169 | 			end
+0170 | 			return
+0171 | 		end
+0172 | 		if arg1.Parent.Local then
+0173 | 			GameUIService:SetType("Interact", "Vehicle", nil)
+0174 | 		end
+0175 | 	end
+0176 | end
+0177 | function t.KeyUsed(arg1, arg2)
+0178 | 	--[[ line: 183 | upvalues: none]]
+0179 | 	if arg1.Vehicle then
+0180 | 		arg1.Vehicle:KeyUsed(arg2)
+0181 | 	end
+0182 | end
+0183 | function t.SetAnimationType(arg1, arg2)
+0184 | 	--[[ line: 189 | upvalues: (ref) Types]]
+0185 | 	task.spawn(function()
+0186 | 		--[[ line: 190 | upvalues: (copy) arg1, (ref) Types, (ref) arg2]]
+0187 | 		repeat
+0188 | 			task.wait()
+0189 | 		until arg1.Humanoid or (arg1.Character == nil or arg1.Character.Parent == nil)
+0190 | 		local str = arg1.Humanoid and arg1.Humanoid.RigType == Enum.HumanoidRigType.R15 and "R15" or "Classic"
+0191 | 		if not Types:FindFirstChild(str):FindFirstChild(arg2) then
+0192 | 			arg2 = "Default"
+0193 | 		end
+0194 | 		local arg3 = arg1
+0195 | 		arg3:SetModule(Types:FindFirstChild(str):FindFirstChild(arg2))
+0196 | 	end)
+0197 | end
+0198 | function t.ReleaseTracks(arg1)
+0199 | 	--[[ line: 205 | upvalues: none]]
+0200 | 	for _, v1 in { arg1.Animations, arg1.Transitions } do
+0201 | 		for _2, v2 in v1 or {} do
+0202 | 			for _3, v3 in v2 do
+0203 | 				if v3.Animation then
+0204 | 					v3.Animation:Stop(0)
+0205 | 					v3.Animation:Destroy()
+
+==================================================
+MATCH #9
+PATH: ReplicatedStorage.Objects.Game.Character.Client.Movement
+CLASS: ModuleScript
+SCORE: 10
+LINES: 619
+MODE: RELEVANT EXCERPTS
+==================================================
+
+----- LINES 363-458 -----
+0363 | 		return
+0364 | 	end
+0365 | 	if arg2 == "Carrying" then
+0366 | 		arg1.StartedCarrying = tick()
+0367 | 		return
+0368 | 	end
+0369 | 	if arg2 == "ShiftMoveDirection" then
+0370 | 		local ShiftMoveDirection = arg1.DataRegistry:Get("ShiftMoveDirection")
+0371 | 		if ShiftMoveDirection and ShiftMoveDirection ~= 0 then
+0372 | 			local cFrame = CFrame.new(Vector3.new(), ShiftMoveDirection)
+0373 | 			local Velocity = arg1.DataRegistry:Get("Velocity")
+0374 | 			local num = cFrame.lookVector * (Velocity.magnitude + math.abs(arg1.Character.HumanoidRootPart.AssemblyLinearVelocity.Y * 90))
+0375 | 			arg1.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.new(arg1.Character.HumanoidRootPart.AssemblyLinearVelocity.X, num.Y / 90, arg1.Character.HumanoidRootPart.AssemblyLinearVelocity.Z)
+0376 | 			local num2 = num * Vector3.new(1, 0, 1)
+0377 | 			arg1.DataRegistry:Set("Velocity", num2)
+0378 | 			arg1.DataRegistry:Set("ShiftMoveDirection", 0)
+0379 | 		end
+0380 | 		return
+0381 | 	end
+0382 | 	if arg2 == "ShiftY" then
+0383 | 		local ShiftY = arg1.DataRegistry:Get("ShiftY")
+0384 | 		if ShiftY and ShiftY ~= 0 then
+0385 | 			arg1.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.new(arg1.Character.HumanoidRootPart.AssemblyLinearVelocity.X, (arg1.Character.HumanoidRootPart.AssemblyLinearVelocity * ShiftY * Vector3.new(0, -1, 0)).Y, arg1.Character.HumanoidRootPart.AssemblyLinearVelocity.Z)
+0386 | 			arg1.DataRegistry:Set("ShiftY", 0)
+0387 | 		end
+0388 | 		return
+0389 | 	end
+0390 | 	if arg2 == "Emote" then
+0391 | 		local Emote = arg1.DataRegistry:Get("Emote")
+0392 | 		if Emote and Emote ~= 0 then
+0393 | 			local ItemFromID = ClientItemService:GetItemFromID(Emote)
+0394 | 			if ItemFromID then
+0395 | 				arg1.MoveStats:SpeedChange("Emote", (require(ItemFromID).EmoteInfo or {}).SpeedMult or 1)
+0396 | 			end
+0397 | 		else
+0398 | 			arg1.MoveStats:SpeedChange("Emote", nil)
+0399 | 			return
+0400 | 		end
+0401 | 		return
+0402 | 	end
+0403 | 	if arg2 == "Perks" then
+0404 | 		arg1.MoveStats:Reset()
+0405 | 		return
+0406 | 	end
+0407 | 	if arg2 == "Size" then
+0408 | 		arg1.Terms.Size = arg1.DataRegistry:Get("Size")
+0409 | 	end
+0410 | end
+0411 | function t.JumpReact(arg1, arg2)
+0412 | 	--[[ line: 434 | upvalues: (ref) RunService]]
+0413 | 	if arg1.CanJump == false or not arg1:IsAlive() then
+0414 | 		return
+0415 | 	elseif arg1:IsJumpBlocked() then
+0416 | 		if arg1.OnJumpBlocked then
+0417 | 			arg1.OnJumpBlocked()
+0418 | 		end
+0419 | 		return
+0420 | 	else
+0421 | 		arg1.JumpHeldDown = true
+0422 | 		arg1:UpdateCanJump()
+0423 | 		arg1:AttemptJump()
+0424 | 		if arg2 ~= true then
+0425 | 			arg1.CanJump = false
+0426 | 			local t2 = {}
+0427 | 			arg1._jumpToken = t2
+0428 | 			RunService.Heartbeat:Wait()
+0429 | 			while arg1.JumpHeldDown and (arg1._jumpToken == t2 and arg1:IsAlive()) do
+0430 | 				RunService.Heartbeat:Wait()
+0431 | 			end
+0432 | 			if arg1._jumpToken == t2 then
+0433 | 				arg1.CanJump = true
+0434 | 			end
+0435 | 		end
+0436 | 	end
+0437 | end
+0438 | function t.AttemptJump(arg1, arg2, arg3)
+0439 | 	--[[ line: 463 | upvalues: none]]
+0440 | 	if arg1.Disabled or (not arg1:IsAlive() or arg1:IsJumpBlocked()) then
+0441 | 		return
+0442 | 	else
+0443 | 		arg1:EndClimb()
+0444 | 		local Grounded = arg1.DataRegistry:Get("Grounded")
+0445 | 		if Grounded or arg1.JumpAmount ~= 0 then
+0446 | 			if Grounded then
+0447 | 				arg1.JumpAmount = 0
+0448 | 			end
+0449 | 		else
+0450 | 			arg1.JumpAmount = 1
+0451 | 		end
+0452 | 		local StateInfo = arg1:GetStateInfo()
+0453 | 		if StateInfo == nil or StateInfo.Movement and StateInfo.Movement.CanJump == false then
+0454 | 			return
+0455 | 		else
+0456 | 			local arg4 = arg2 or arg1.MoveStats:GetMoveStats()
+0457 | 			if Grounded or (arg1.State == "WallrunLeft" or (arg1.State == "WallrunRight" or arg1.JumpAmount < 1)) then
+0458 | 				arg1:Jump(arg4, true)
+
+==================================================
+MATCH #10
+PATH: ReplicatedStorage.Objects.Game.Character.Client.Movement.MoveStats
+CLASS: ModuleScript
+SCORE: 10
+LINES: 172
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local ReplicatedStorage = game:GetService("ReplicatedStorage")
+0004 | local RunService = game:GetService("RunService")
+0005 | local Services = ReplicatedStorage:WaitForChild("Services")
+0006 | local ClientItemService = require(Services:WaitForChild("Items"):WaitForChild("ClientItemService"))
+0007 | local ServerStateRegistryService
+0008 | if RunService:IsServer() then
+0009 | 	ServerStateRegistryService = require(game.ServerScriptService.Services.Data.ServerStateRegistryService)
+0010 | else
+0011 | 	ServerStateRegistryService = require(ReplicatedStorage:WaitForChild("Services"):WaitForChild("Data"):WaitForChild("ServerStateRegistryService"))
+0012 | end
+0013 | local Info = ReplicatedStorage:WaitForChild("Info")
+0014 | local Gamemodes = Info:WaitForChild("Gamemodes")
+0015 | Info:WaitForChild("SpecialRounds")
+0016 | local t = {}
+0017 | t.__index = t
+0018 | local BaseStats = require(script.BaseStats)
+0019 | function t.new(arg1)
+0020 | 	--[[ line: 29 | upvalues: (ref) BaseStats, (copy) t]]
+0021 | 	return (setmetatable({
+0022 | 		Parent = arg1,
+0023 | 		DataRegistry = arg1.DataRegistry,
+0024 | 		Character = arg1.Character,
+0025 | 		MoveStats = table.clone(BaseStats),
+0026 | 		SpeedChanges = {},
+0027 | 		Perks = {},
+0028 | 		DisableSprinting = false
+0029 | 	}, t))
+0030 | end
+0031 | function t.Init(arg1)
+0032 | 	--[[ line: 44 | upvalues: none]]
+0033 | 	arg1:Reset()
+0034 | 	arg1.Character:GetAttributeChangedSignal("Team"):Connect(function()
+0035 | 		--[[ line: 47 | upvalues: (copy) arg1]]
+0036 | 		arg1.TeamChanged = true
+0037 | 	end)
+0038 | end
+0039 | function t.Reset(arg1)
+0040 | 	--[[ line: 52 | upvalues: (ref) BaseStats, (ref) ServerStateRegistryService, (ref) Gamemodes, (ref) ClientItemService, (ref) ReplicatedStorage]]
+0041 | 	arg1.MoveStats = table.clone(BaseStats)
+0042 | 	if arg1.Parent.Parent.ModuleInfo then
+0043 | 		for v1, v2 in arg1.Parent.Parent.ModuleInfo.Movement or {} do
+0044 | 			arg1.MoveStats[v1] = v2
+0045 | 		end
+0046 | 		if arg1.PathfindMovement then
+0047 | 			for v1, v2 in arg1.Parent.Parent.ModuleInfo.PathfindMovement or {} do
+0048 | 				arg1.MoveStats[v1] = v2
+0049 | 			end
+0050 | 		end
+0051 | 	end
+0052 | 	if arg1.Modifiers then
+0053 | 		for v1, v2 in arg1.Modifiers do
+0054 | 			arg1.MoveStats[v1] = v2
+0055 | 		end
+0056 | 	end
+0057 | 	local Gamemode = ServerStateRegistryService:Get("Gamemode")
+0058 | 	local Team = arg1.Character:GetAttribute("Team")
+0059 | 	if Team and (Gamemode and Gamemodes:FindFirstChild(Gamemode)) then
+0060 | 		local Team2 = require(Gamemodes[Gamemode]).Teams[arg1.Character:GetAttribute("Team")]
+0061 | 		if Team2 then
+0062 | 			for key, MovementTrait in pairs(Team2.CharacterSettings.MovementTraits) do
+0063 | 				arg1.MoveStats[key] = MovementTrait
+0064 | 			end
+0065 | 			local MoveStats = arg1.MoveStats
+0066 | 			MoveStats.Speed = MoveStats.Speed * (Team2.CharacterSettings.MovementTraits.SpeedMult or 1)
+0067 | 		end
+0068 | 	end
+0069 | 	local Perks = arg1.DataRegistry:Get("Perks")
+0070 | 	local t2 = {}
+0071 | 	if Perks then
+0072 | 		for _, v1 in Perks do
+0073 | 			local ItemFromID = ClientItemService:GetItemFromID(v1)
+0074 | 			table.insert(t2, ItemFromID)
+0075 | 			if ItemFromID then
+0076 | 				local PerkTraits = require(ItemFromID).PerkTraits or {}
+0077 | 				if PerkTraits.Movement then
+0078 | 					for v2, v3 in PerkTraits.Movement do
+0079 | 						if v3[2] == "Multiply" then
+0080 | 							local MoveStats = arg1.MoveStats
+0081 | 							MoveStats[v2] = MoveStats[v2] * v3[1]
+0082 | 						else
+0083 | 							local MoveStats = arg1.MoveStats
+0084 | 							MoveStats[v2] = MoveStats[v2] + v3[1]
+0085 | 						end
+0086 | 					end
+0087 | 				end
+0088 | 			end
+0089 | 		end
+0090 | 	end
+0091 | 	arg1.Perks = t2
+0092 | 	local SpecialRound = ServerStateRegistryService:Get("SpecialRound")
+0093 | 	if SpecialRound then
+0094 | 		local module = require(ReplicatedStorage.Info.SpecialRounds:FindFirstChild(SpecialRound))
+0095 | 		if module.Shared and module.Shared.Character then
+0096 | 			local Character = module.Shared.Character
+0097 | 			if Character.Teams and Character.Teams[Team] then
+0098 | 				local Team2 = Character.Teams[Team]
+0099 | 				if Team2.Movement then
+0100 | 					for v1, v2 in Team2.Movement do
+0101 | 						arg1.MoveStats[v1] = v2
+0102 | 					end
+0103 | 					if Team2.Movement.SpeedMultiplier then
+0104 | 						local MoveStats = arg1.MoveStats
+0105 | 						MoveStats.Speed = MoveStats.Speed * Team2.Movement.SpeedMultiplier
+0106 | 					end
+0107 | 					if Team2.Movement.JumpMultiplier then
+0108 | 						local MoveStats = arg1.MoveStats
+0109 | 						MoveStats.JumpHeight = MoveStats.JumpHeight * Team2.Movement.JumpMultiplier
+0110 | 					end
+0111 | 				end
+0112 | 			end
+0113 | 		end
+0114 | 	end
+0115 | 	arg1.MoveStats.BaseSpeed = arg1.MoveStats.Speed
+0116 | 	arg1.MoveStats.BaseSprintCap = arg1.MoveStats.SprintCap
+0117 | 	arg1.Gamemode = Gamemode
+0118 | 	arg1.Team = Team
+0119 | 	arg1.SpecialRound = SpecialRound
+0120 | 	arg1:UpdateAttributes()
+0121 | end
+0122 | function t.UpdateAttributes(arg1)
+0123 | 	--[[ line: 137 | upvalues: none]]
+0124 | 	if arg1.DisableSprinting then
+0125 | 		arg1.MoveStats.SprintCap = 1
+0126 | 	else
+0127 | 		arg1.MoveStats.SprintCap = arg1.MoveStats.BaseSprintCap
+0128 | 	end
+0129 | 	local BaseSpeed = arg1.MoveStats.BaseSpeed
+0130 | 	for _, SpeedChange in pairs(arg1.SpeedChanges) do
+0131 | 		BaseSpeed = BaseSpeed * SpeedChange
+0132 | 	end
+0133 | 	arg1.MoveStats.Speed = BaseSpeed
+0134 | end
+0135 | function t.SpeedChange(arg1, arg2, arg3)
+0136 | 	--[[ line: 150 | upvalues: none]]
+0137 | 	if arg1.SpeedChanges[arg2] ~= arg3 then
+0138 | 		arg1.SpeedChanges[arg2] = arg3
+0139 | 		arg1:UpdateAttributes()
+0140 | 	end
+0141 | end
+0142 | function t.DisableSprint(arg1, arg2)
+0143 | 	--[[ line: 158 | upvalues: none]]
+0144 | 	if arg1.DisableSprinting ~= arg2 then
+0145 | 		arg1.DisableSprinting = arg2
+0146 | 		arg1:UpdateAttributes()
+0147 | 	end
+0148 | end
+0149 | function t.GetMoveStats(arg1)
+0150 | 	--[[ line: 166 | upvalues: none]]
+0151 | 	return arg1.MoveStats
+0152 | end
+0153 | function t.UpdateMoveStats(arg1)
+0154 | 	--[[ line: 170 | upvalues: (ref) ServerStateRegistryService]]
+0155 | 	if arg1.Gamemode ~= ServerStateRegistryService:Get("Gamemode") then
+0156 | 		arg1:Reset()
+0157 | 	end
+0158 | 	if arg1.SpecialRound ~= ServerStateRegistryService:Get("SpecialRound") then
+0159 | 		arg1:Reset()
+0160 | 	end
+0161 | 	if arg1.TeamChanged then
+0162 | 		arg1.TeamChanged = false
+0163 | 		if arg1.Team ~= arg1.Character:GetAttribute("Team") then
+0164 | 			arg1:Reset()
+0165 | 		end
+0166 | 	end
+0167 | 	if arg1.PathfindMovement ~= arg1.DataRegistry:Get("PathfindMovement") then
+0168 | 		arg1.PathfindMovement = arg1.DataRegistry:Get("PathfindMovement")
+0169 | 		arg1:Reset()
+0170 | 	end
+0171 | end
+0172 | return t
+
+==================================================
+MATCH #11
+PATH: ReplicatedStorage.Objects.Game.Tool
+CLASS: ModuleScript
+SCORE: 10
+LINES: 273
+MODE: RELEVANT EXCERPTS
+==================================================
+
+----- LINES 30-125 -----
+0030 | 		return create
+0031 | 	end
+0032 | 	return arg1
+0033 | end
+0034 | local t = {}
+0035 | t.__index = t
+0036 | function t.new(arg1)
+0037 | 	--[[ line: 44 | upvalues: (ref) t]]
+0038 | 	return (setmetatable(setmetatable({
+0039 | 		Module = arg1,
+0040 | 		Info = require(arg1),
+0041 | 		Cooldowns = {}
+0042 | 	}, t), t))
+0043 | end
+0044 | function t.Init(arg1, arg2)
+0045 | 	--[[ line: 55 | upvalues: (ref) Tool, (ref) deepCopy, (ref) ItemService]]
+0046 | 	if arg1.Info.Template then
+0047 | 		local require2 = require
+0048 | 		local Tool2 = Tool
+0049 | 		arg1.Info = require2(Tool2:FindFirstChild(arg1.Info.Template)).Configure(arg1.Info)
+0050 | 	else
+0051 | 		arg1.Info = deepCopy(arg1.Info)
+0052 | 	end
+0053 | 	arg1.Character = arg2.Character
+0054 | 	arg1.Player = arg2.Player
+0055 | 	arg1.DataRegistry = arg2.DataRegistry
+0056 | 	arg1.Parent = arg2
+0057 | 	arg1.Tasks = require(script.Tasks).new(arg1)
+0058 | 	arg1.Tasks:Init()
+0059 | 	for _, v1 in (arg1.DataRegistry:Get("Upgrades")) do
+0060 | 		local ItemFromID = ItemService:GetItemFromID(v1[1])
+0061 | 		if ItemFromID and ItemFromID.Name == arg1.Module.Name then
+0062 | 			local ItemFromID2 = require(ItemFromID)
+0063 | 			if ItemFromID2.Upgrades then
+0064 | 				local t2 = {}
+0065 | 				for _2, v2 in v1[2] do
+0066 | 					local Upgrade = ItemFromID2.Upgrades[v2]
+0067 | 					if Upgrade.ToolModifiers then
+0068 | 						if Upgrade.ToolModifiers.Ammo then
+0069 | 							for _3, v3 in arg1.Tasks.Tasks do
+0070 | 								local Resource = v3.Resource
+0071 | 								if Resource.Resource.Ammo then
+0072 | 									local Resource2 = Resource.Resource
+0073 | 									Resource2.Ammo = Resource2.Ammo + Upgrade.ToolModifiers.Ammo
+0074 | 									local Resource3 = Resource.Resource
+0075 | 									Resource3.Cap = Resource3.Cap + Upgrade.ToolModifiers.Ammo
+0076 | 								end
+0077 | 							end
+0078 | 						end
+0079 | 						local Methods = Upgrade.ToolModifiers.Methods
+0080 | 						if Methods then
+0081 | 							for _3, v3 in Methods do
+0082 | 								local t3 = {}
+0083 | 								for _4, v4 in arg1.Info.Tasks do
+0084 | 									for _5, v5 in v4.Functions do
+0085 | 										for _6, v6 in v5.Activations do
+0086 | 											for _7, v7 in v6.Methods do
+0087 | 												if v7.UpgradeType == v3.UpgradeType then
+0088 | 													table.insert(t3, v7)
+0089 | 												end
+0090 | 											end
+0091 | 										end
+0092 | 									end
+0093 | 									for _5, v5 in v4.AutomaticFunctions do
+0094 | 										for _6, v6 in v5.Methods do
+0095 | 											if v6.UpgradeType == v3.UpgradeType then
+0096 | 												table.insert(t3, v6)
+0097 | 											end
+0098 | 										end
+0099 | 									end
+0100 | 								end
+0101 | 								for _4, v4 in t3 do
+0102 | 									if v3.Set then
+0103 | 										for v5, v6 in v3.Set do
+0104 | 											v4.Info[v5] = v6
+0105 | 										end
+0106 | 									end
+0107 | 									if v3.Add then
+0108 | 										for v5, v6 in v3.Add do
+0109 | 											local Info = v4.Info
+0110 | 											Info[v5] = Info[v5] + v6
+0111 | 										end
+0112 | 									end
+0113 | 									if v3.Multipliers then
+0114 | 										for v5, v6 in v3.Multipliers do
+0115 | 											if not t2[v4.Info] then
+0116 | 												t2[v4.Info] = {}
+0117 | 											end
+0118 | 											if not t2[v4.Info][v5] then
+0119 | 												t2[v4.Info][v5] = 1
+0120 | 											end
+0121 | 											local value = t2[v4.Info]
+0122 | 											value[v5] = value[v5] + (v6 - 1)
+0123 | 										end
+0124 | 									end
+0125 | 								end
+
+==================================================
+MATCH #12
+PATH: ReplicatedStorage.Objects.Game.Tool.Tasks.RequirementFunctions
+CLASS: ModuleScript
+SCORE: 6
+LINES: 142
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local ReplicatedStorage = game:GetService("ReplicatedStorage")
+0004 | local RunService = game:GetService("RunService")
+0005 | local LocalPlayer = game:GetService("Players").LocalPlayer
+0006 | local Services = ReplicatedStorage:WaitForChild("Services")
+0007 | local RigService = require(Services.Asset.RigService)
+0008 | local LagCompensation = require(ReplicatedStorage.Shared.Misc.LagCompensation)
+0009 | local function serverMeleeSuccess(arg1, arg2, arg3)
+0010 | 	--[[ line: 15 | upvalues: (ref) LagCompensation]]
+0011 | 	local HumanoidRootPart = arg3:FindFirstChild("HumanoidRootPart")
+0012 | 	local HeadPos = HumanoidRootPart and HumanoidRootPart:FindFirstChild("HeadPos")
+0013 | 	if not HeadPos then return false end
+0014 | 	local WorldPosition = HeadPos.WorldPosition
+0015 | 	local Allowance, v1 = LagCompensation.Allowance(arg3)
+0016 | 	local num = 5 + v1
+0017 | 	local raycastParams = RaycastParams.new()
+0018 | 	raycastParams.FilterType = Enum.RaycastFilterType.Include
+0019 | 	raycastParams.IgnoreWater = true
+0020 | 	raycastParams.FilterDescendantsInstances = { workspace.Map.Parts }
+0021 | 	raycastParams.CollisionGroup = "Raycast"
+0022 | 	for _, Child in workspace.Players:GetChildren() do
+0023 | 		local Humanoid = Child:FindFirstChildOfClass("Humanoid")
+0024 | 		if Child ~= arg3 and (Child.PrimaryPart and (Humanoid and (Humanoid.Health > 0 and (Child:GetAttribute("Team") ~= arg3:GetAttribute("Team") and (Child:GetAttribute("Team") ~= "Decoys" and LagCompensation.SeenWithin(WorldPosition, Child, arg1.LungeRange + num, Allowance, raycastParams)))))) then
+0025 | 			return true
+0026 | 		end
+0027 | 	end
+0028 | 	local LookCFrame = arg2:Get("LookCFrame")
+0029 | 	if arg1.Range == nil or not LookCFrame then return false end
+0030 | 	return workspace:Raycast(WorldPosition, LookCFrame.LookVector * (arg1.Range + num), raycastParams) ~= nil
+0031 | end
+0032 | return {
+0033 | 	Ammo = function(arg1, arg2)
+0034 | 		--[[ line: 45 | upvalues: none]]
+0035 | 		if arg2 then
+0036 | 			return arg2:GetAmount().Current == arg1
+0037 | 		end
+0038 | 		warn("Ammo requirement needs a resource to work")
+0039 | 	end,
+0040 | 	AmmoCapped = function(arg1, arg2)
+0041 | 		--[[ line: 52 | upvalues: none]]
+0042 | 		if arg2 then
+0043 | 			local Amount = arg2:GetAmount()
+0044 | 			if arg1 then
+0045 | 				return Amount.Current >= Amount.Cap
+0046 | 			end
+0047 | 			return Amount.Current < Amount.Cap
+0048 | 		end
+0049 | 		warn("Ammo requirement needs a resource to work")
+0050 | 	end,
+0051 | 	RequiresReserve = function(arg1, arg2)
+0052 | 		--[[ line: 60 | upvalues: none]]
+0053 | 		if arg2 then
+0054 | 			local Amount = arg2:GetAmount()
+0055 | 			if arg1 then
+0056 | 				return Amount.Reserve > 0
+0057 | 			end
+0058 | 			return Amount.Reserve <= 0
+0059 | 		end
+0060 | 		warn("Ammo requirement needs a resource to work")
+0061 | 	end,
+0062 | 	MeleeSuccess = function(arg1, _, arg2, arg3)
+0063 | 		--[[ line: 68 | upvalues: (ref) RunService, (ref) serverMeleeSuccess]]
+0064 | 		if RunService:IsServer() then
+0065 | 			return (serverMeleeSuccess(arg1, arg2, arg3))
+0066 | 		end
+0067 | 		for _2, Child in workspace.Players:GetChildren() do
+0068 | 			if Child ~= arg3 and (Child:GetAttribute("Team") ~= arg3:GetAttribute("Team") and (Child:GetAttribute("Team") ~= "Decoys" and (Child.PrimaryPart and Child.Humanoid.Health > 0))) then
+0069 | 				local WorldPosition = arg3.HumanoidRootPart.HeadPos.WorldPosition
+0070 | 				if arg2:Get("LookCFrame").lookVector:Dot(CFrame.new(arg3.PrimaryPart.HeadPos.WorldPosition, Child.PrimaryPart.Position).lookVector) >= 0.8 and (WorldPosition - Child.PrimaryPart.Position).magnitude <= arg1.LungeRange then
+0071 | 					local raycastParams = RaycastParams.new()
+0072 | 					raycastParams.FilterType = Enum.RaycastFilterType.Include
+0073 | 					raycastParams.IgnoreWater = true
+0074 | 					raycastParams.FilterDescendantsInstances = { workspace.Map.Parts, Child }
+0075 | 					raycastParams.CollisionGroup = "Raycast"
+0076 | 					local Raycast = workspace:Raycast(WorldPosition, (Child.PrimaryPart.Position - WorldPosition).unit * arg1.LungeRange, raycastParams)
+0077 | 					if Raycast and Raycast.Instance:IsDescendantOf(Child) then
+0078 | 						return true
+0079 | 					end
+0080 | 				end
+0081 | 			end
+0082 | 		end
+0083 | 		if arg1.Range == nil then return false end
+0084 | 		local raycastParams = RaycastParams.new()
+0085 | 		raycastParams.FilterType = Enum.RaycastFilterType.Include
+0086 | 		raycastParams.IgnoreWater = true
+0087 | 		local t = { workspace.Map.Parts }
+0088 | 		for _2, Child in workspace.Players:GetChildren() do
+0089 | 			if Child.PrimaryPart ~= nil and Child.Humanoid.Health > 0 then
+0090 | 				table.insert(t, Child.PrimaryPart)
+0091 | 			end
+0092 | 		end
+0093 | 		raycastParams.FilterDescendantsInstances = t
+0094 | 		raycastParams.CollisionGroup = "Raycast"
+0095 | 		local WorldPosition = arg3.HumanoidRootPart.HeadPos.WorldPosition
+0096 | 		local num = arg2:Get("LookCFrame").lookVector * arg1.Range
+0097 | 		return workspace:Raycast(WorldPosition, num, raycastParams) and true or false
+0098 | 	end,
+0099 | 	ReviveTarget = function(_, _2)
+0100 | 		--[[ line: 120 | upvalues: (ref) RunService, (ref) LocalPlayer, (ref) RigService]]
+0101 | 		if RunService:IsServer() then return true end
+0102 | 		local flag = true
+0103 | 		local Character = LocalPlayer.Character
+0104 | 		if not Character then return false end
+0105 | 		local RigFromCharacter = RigService:GetRigFromCharacter(Character)
+0106 | 		if RigFromCharacter.Tool.Highlight.Adornee == nil or RigFromCharacter.Tool.Highlight.Adornee.Parent == nil then
+0107 | 			flag = false
+0108 | 		end
+0109 | 		return flag
+0110 | 	end,
+0111 | 	ProjectileInactive = function(_, _2)
+0112 | 		--[[ line: 137 | upvalues: (ref) RunService, (ref) LocalPlayer]]
+0113 | 		if RunService:IsServer() then return true end
+0114 | 		local Character = LocalPlayer.Character
+0115 | 		for _3, Child in pairs(workspace.Effects.Ignore.Projectiles:GetChildren()) do
+0116 | 			if Child.Name == "Grapple" and Child:GetAttribute("Creator") == Character:GetAttribute("Tag") then
+0117 | 				return false
+0118 | 			end
+0119 | 		end
+0120 | 		return true
+0121 | 	end,
+0122 | 	Recharge = function(arg1, _, _2, _3, arg2)
+0123 | 		--[[ line: 152 | upvalues: (ref) RunService]]
+0124 | 		if not arg2 then return true end
+0125 | 		if RunService:IsServer() then
+0126 | 			arg1 = arg1 * 0.8 - 0.1
+0127 | 		end
+0128 | 		return arg1 <= tick() - (arg2.LastActivated or 0)
+0129 | 	end,
+0130 | 	NotClimbing = function(_, _2, arg1)
+0131 | 		--[[ line: 160 | upvalues: (ref) RunService]]
+0132 | 		return RunService:IsServer() and true or (arg1:Get("Climbing") or 0) == 0
+0133 | 	end,
+0134 | 	NotPlacing = function(_, _2, arg1, _3, arg2)
+0135 | 		--[[ line: 166 | upvalues: (ref) RunService]]
+0136 | 		if RunService:IsClient() and not arg1:Get("NearbyDeployable") then
+0137 | 			return false
+0138 | 		end
+0139 | 		local _4 = arg2.Placing
+0140 | 		return true
+0141 | 	end
+0142 | }
+
+==================================================
+MATCH #13
+PATH: ReplicatedStorage.Objects.Game.Tool.Tasks.Types.Build
+CLASS: ModuleScript
+SCORE: 65
+LINES: 552
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local ItemLinks = require(game:GetService("ReplicatedStorage").Shared.Misc.ItemLinks)
+0004 | local t = {}
+0005 | t.__index = t
+0006 | t.NoServerUpdate = true
+0007 | local ReplicatedStorage = game:GetService("ReplicatedStorage")
+0008 | local ServerScriptService = game:GetService("ServerScriptService")
+0009 | local RunService = game:GetService("RunService")
+0010 | local Services = ReplicatedStorage:WaitForChild("Services")
+0011 | local CharacterService = require(Services:WaitForChild("Asset"):WaitForChild("CharacterService"))
+0012 | local ToolService = require(ReplicatedStorage:WaitForChild("Services"):WaitForChild("Asset"):WaitForChild("ToolService"))
+0013 | local Registry = require(ReplicatedStorage:WaitForChild("Items"):WaitForChild("Registry"))
+0014 | local InstancePath = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Misc"):WaitForChild("InstancePath"))
+0015 | local Aim = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Misc"):WaitForChild("Aim"))
+0016 | local RoundPlayerService, Inventory, InventoryService, GameUIService, MissionService, ItemService = nil
+0017 | local DeployableService
+0018 | if RunService:IsClient() then
+0019 | 	Inventory = require(ReplicatedStorage.Client.Services.UserData.Inventory)
+0020 | 	GameUIService = require(Services.UI.GameUIService)
+0021 | 	DeployableService = require(Services.Items.DeployableService)
+0022 | else
+0023 | 	InventoryService = require(ServerScriptService.Services.UserData.InventoryService)
+0024 | 	MissionService = require(ServerScriptService.Services.UserData.MissionService)
+0025 | 	RoundPlayerService = require(ServerScriptService.Services.Logic.RoundPlayerService)
+0026 | 	ItemService = require(ServerScriptService.Services.Items.ItemService)
+0027 | 	DeployableService = require(ServerScriptService.Services.Items.DeployableService)
+0028 | end
+0029 | local function canHammer(arg1, arg2)
+0030 | 	--[[ line: 49 | upvalues: none]]
+0031 | 	if arg1.Building then
+0032 | 		return arg1.Owner == arg2
+0033 | 	end
+0034 | 	local flag
+0035 | 	if arg1.UsesLeft == nil or arg1.MaxUses == nil then
+0036 | 		flag = false
+0037 | 	else
+0038 | 		flag = arg1.UsesLeft < arg1.MaxUses
+0039 | 	end
+0040 | 	return flag
+0041 | end
+0042 | function Raycast(arg1, arg2, arg3)
+0043 | 	--[[ line: 56 | upvalues: none]]
+0044 | 	return workspace:Raycast(arg1, arg2, arg3) or { Position = arg1 + arg2, Normal = -arg2, Distance = arg2.Magnitude }
+0045 | end
+0046 | function t.new(arg1)
+0047 | 	--[[ line: 64 | upvalues: (ref) t]]
+0048 | 	return (setmetatable({
+0049 | 		Module = arg1.Module,
+0050 | 		Info = arg1.Info,
+0051 | 		Character = arg1.Character,
+0052 | 		DataRegistry = arg1.DataRegistry
+0053 | 	}, t))
+0054 | end
+0055 | function t.Init(arg1, arg2)
+0056 | 	--[[ line: 75 | upvalues: (ref) InstancePath]]
+0057 | 	arg1.Info = arg2.Info
+0058 | 	arg1.RaycastParam = RaycastParams.new()
+0059 | 	local t2 = {
+0060 | 		InstancePath.WaitForPath("Workspace/Camera"),
+0061 | 		InstancePath.WaitForPath("Workspace/Effects/Ignore"),
+0062 | 		InstancePath.WaitForPath("Workspace/Effects/Ragdolls"),
+0063 | 		InstancePath.WaitForPath("Workspace/Map/Parts/Water"),
+0064 | 		InstancePath.WaitForPath("Workspace/Vehicles"),
+0065 | 		InstancePath.WaitForPath("Workspace/Players")
+0066 | 	}
+0067 | 	arg1.RaycastParam.FilterType = Enum.RaycastFilterType.Exclude
+0068 | 	arg1.RaycastParam.FilterDescendantsInstances = t2
+0069 | 	arg1.RaycastParam.RespectCanCollide = true
+0070 | 	arg1.RaycastParam.IgnoreWater = true
+0071 | 	arg1.Filter = t2
+0072 | end
+0073 | function t.ActivateClient(arg1, _, arg2)
+0074 | 	--[[ line: 95 | upvalues: (ref) Aim, (ref) DeployableService]]
+0075 | 	local Info = arg2.Info
+0076 | 	local t2 = {}
+0077 | 	local cFrame, v1 = nil
+0078 | 	local t3 = {}
+0079 | 	if arg1.DataRegistry:Get("NearbyDeployable") then
+0080 | 		arg1:SetEquipInfo(0)
+0081 | 	end
+0082 | 	if arg1.Placing then
+0083 | 		local ClientPosition, v2 = arg1:GetClientPosition()
+0084 | 		if ClientPosition then
+0085 | 			return { arg1.Placing:GetAttribute("ID"), v2 }, cFrame, v1, t3
+0086 | 		end
+0087 | 		return t2, cFrame, v1, t3
+0088 | 	end
+0089 | 	local raycastParams = RaycastParams.new()
+0090 | 	raycastParams.FilterType = Enum.RaycastFilterType.Include
+0091 | 	raycastParams.IgnoreWater = true
+0092 | 	raycastParams.FilterDescendantsInstances = { workspace.Map.Parts, workspace.Effects.Deployables }
+0093 | 	local Get, v2 = Aim.Get(arg1.Character, arg1.DataRegistry)
+0094 | 	local Raycast2 = workspace:Raycast(Get, v2.LookVector * (Info.Range or 400) * 1.5, raycastParams)
+0095 | 	local v3, v4, v5 = nil
+0096 | 	for _2, v6 in DeployableService.Deployables do
+0097 | 		local Parent = v6.Model and v6.Model.Parent
+0098 | 		if Parent and v6.Model.PrimaryPart then
+0099 | 			local Name = arg1.Character.Name
+0100 | 			local flag
+0101 | 			if v6.Building then
+0102 | 				flag = v6.Owner == Name
+0103 | 			elseif v6.UsesLeft == nil or v6.MaxUses == nil then
+0104 | 				flag = false
+0105 | 			else
+0106 | 				flag = v6.UsesLeft < v6.MaxUses
+0107 | 			end
+0108 | 			if flag then
+0109 | 				local Position = v6.Model.PrimaryPart.Position
+0110 | 				if ((Position - arg1.Character.PrimaryPart.Position) * Vector3.new(1, 0.5, 1)).Magnitude <= Info.Range then
+0111 | 					if Raycast2 and Raycast2.Instance:IsDescendantOf(Parent) then
+0112 | 						v4 = Raycast2
+0113 | 						v3 = v6
+0114 | 						break
+0115 | 					end
+0116 | 					local Unit = v2.LookVector:Dot((Position - Get).Unit)
+0117 | 					if Unit >= 0.7 and (not v5 or v5 < Unit) then
+0118 | 						local Raycast3 = workspace:Raycast(Get, Position - Get, raycastParams)
+0119 | 						if Raycast3 and Raycast3.Instance:IsDescendantOf(Parent) then
+0120 | 							v5 = Unit
+0121 | 							v4 = Raycast3
+0122 | 							v3 = v6
+0123 | 						end
+0124 | 					end
+0125 | 				end
+0126 | 			end
+0127 | 		end
+0128 | 	end
+0129 | 	if v3 then
+0130 | 		cFrame = CFrame.new(v4.Position, v4.Position + v4.Normal)
+0131 | 		t2 = { v3.Tag, cFrame, true }
+0132 | 		v1 = cFrame
+0133 | 	end
+0134 | 	return t2, cFrame, v1, t3
+0135 | end
+0136 | function t.UpdateClient(arg1, _)
+0137 | 	--[[ line: 154 | upvalues: none]]
+0138 | 	if arg1.Building and arg1.Building.PrimaryPart then
+0139 | 		local ClientPosition, v1 = arg1:GetClientPosition()
+0140 | 		arg1:UpdateValidity(ClientPosition)
+0141 | 		arg1.Building.PrimaryPart.CFrame = v1 * CFrame.new(0, arg1.Building.PrimaryPart.Size.Y / 2, 0)
+0142 | 	end
+0143 | end
+0144 | function t.UpdateValidity(arg1, arg2)
+0145 | 	--[[ line: 169 | upvalues: none]]
+0146 | 	if arg2 then
+0147 | 		if arg1.LastInvalidAt and os.clock() - arg1.LastInvalidAt < 0.5 then
+0148 | 			arg2 = false
+0149 | 		end
+0150 | 	else
+0151 | 		arg1.LastInvalidAt = os.clock()
+0152 | 	end
+0153 | 	if arg2 == arg1.Valid then
+0154 | 		return
+0155 | 	else
+0156 | 		arg1.Valid = arg2
+0157 | 		if arg2 then
+0158 | 			for _, Descendant in pairs(arg1.Building:GetDescendants()) do
+0159 | 				if Descendant:IsA("BasePart") then
+0160 | 					Descendant.Color = Color3.fromRGB(108, 168, 75)
+0161 | 				end
+0162 | 			end
+0163 | 		else
+0164 | 			for _, Descendant in pairs(arg1.Building:GetDescendants()) do
+0165 | 				if Descendant:IsA("BasePart") then
+0166 | 					Descendant.Color = Color3.fromRGB(185, 91, 91)
+0167 | 				end
+0168 | 			end
+0169 | 		end
+0170 | 	end
+0171 | end
+0172 | function t.UpdateServer(_, _2) end
+0173 | function t.ActivateServer(arg1, _, arg2, arg3)
+0174 | 	--[[ line: 200 | upvalues: (ref) DeployableService, (ref) Registry, (ref) InventoryService, (ref) ToolService, (ref) ReplicatedStorage, (ref) MissionService, (ref) RoundPlayerService, (ref) ItemService, (ref) ItemLinks]]
+0175 | 	local Info = arg2.Info
+0176 | 	if typeof(arg3) == "table" and arg3[3] == true then
+0177 | 		local DeployableService2 = DeployableService
+0178 | 		local DeployableFromTag = DeployableService2:GetDeployableFromTag(arg3[1])
+0179 | 		if DeployableFromTag then
+0180 | 			local Name = arg1.Character.Name
+0181 | 			local flag
+0182 | 			if DeployableFromTag.Building then
+0183 | 				flag = DeployableFromTag.Owner == Name
+0184 | 			elseif DeployableFromTag.UsesLeft == nil or DeployableFromTag.MaxUses == nil then
+0185 | 				flag = false
+0186 | 			else
+0187 | 				flag = DeployableFromTag.UsesLeft < DeployableFromTag.MaxUses
+0188 | 			end
+0189 | 			if flag and ((DeployableFromTag.Model.PrimaryPart.Position - arg1.Character.PrimaryPart.Position) * Vector3.new(1, 0.5, 1)).Magnitude <= Info.Range then
+0190 | 				if DeployableFromTag.Building then
+0191 | 					local DeployableService3 = DeployableService
+0192 | 					DeployableService3:Boost(arg3[1], 2.5, 1.2)
+0193 | 				else
+0194 | 					local DeployableService3 = DeployableService
+0195 | 					DeployableService3:Replenish(arg3[1], DeployableFromTag.Owner == arg1.Character.Name and 3 or 1)
+0196 | 				end
+0197 | 				if DeployableFromTag.Owner ~= arg1.Character.Name then
+0198 | 					local Character = game.Players:GetPlayerFromCharacter(arg1.Character)
+0199 | 					if Character then
+0200 | 						DeployableService.Helped:Fire(Character, DeployableFromTag)
+0201 | 					end
+0202 | 				end
+0203 | 			end
+0204 | 		end
+0205 | 		return arg3[2]
+0206 | 	elseif typeof(arg3[1]) == "number" then
+0207 | 		if typeof(arg3[2]) == "CFrame" then
+0208 | 			if arg1.DataRegistry:Get("DeployableLimit") <= 0 then
+0209 | 				return
+0210 | 			else
+0211 | 				local ById = Registry.GetById(arg3[1])
+0212 | 				if ById then
+0213 | 					local Module = ById.Module
+0214 | 					local Character = game.Players:GetPlayerFromCharacter(arg1.Character)
+0215 | 					local v1, v2
+0216 | 					if Character then
+0217 | 						v1, v2 = InventoryService.Owns(Character, Module:GetAttribute("ID"))
+0218 | 					else
+0219 | 						v1 = true
+0220 | 						v2 = nil
+0221 | 					end
+0222 | 					if v1 and v2 ~= 0 then
+0223 | 						local value = arg3[2]
+0224 | 						local PrimaryPart = arg1.Character.PrimaryPart
+0225 | 						if PrimaryPart and (value.Position == value.Position and not (((value.Position - PrimaryPart.Position) * Vector3.new(1, 0, 1)).Magnitude > 30 or arg1:WallBetween(value))) then
+0226 | 							if Module.Name ~= "Teleporter" or arg1:TestPathfindable(value) then
+0227 | 								local Server = Module.Server
+0228 | 								if arg1:TestCollision(value + Vector3.new(0, 1, 0), Server.PrimaryPart.Size) then
+0229 | 									if arg1:TestHit(value, Server.PrimaryPart.Size) then return end
+0230 | 									for _2, v3 in arg1.DataRegistry:Get("Tools") do
+0231 | 										if ToolService:IDToName(v3) == "Breacher" and Module:GetAttribute("ID") == 148 then
+0232 | 											ReplicatedStorage.Remotes.UI.SharedUISetType:FireClient(game.Players:FindFirstChild(arg1.Character.Name), "Notification", "Message", "You cannot place a teleporter when you have a breacher active", "Error")
+0233 | 											return
+0234 | 										end
+0235 | 									end
+0236 | 									if Character then
+0237 | 										MissionService.Report(Character, "DeployablesBuilt", 1, Module.Name)
+0238 | 									end
+0239 | 									arg1.DataRegistry:Set("DeployableLimit", arg1.DataRegistry:Get("DeployableLimit") - 1)
+0240 | 									if Character and workspace:GetAttribute("RewardsMult") > 0 then
+0241 | 										InventoryService.Remove(Character, Module:GetAttribute("ID"), 1)
+0242 | 									end
+0243 | 									local DeployableService2 = DeployableService
+0244 | 									DeployableService2:Build(Module.Name, value * CFrame.new(0, Server.PrimaryPart.Size.Y / 2, 0), arg1.Character, arg1.DataRegistry:Get("ToolSkins"), arg1.DataRegistry:Get("Upgrades"))
+0245 | 									local RoundPlayerService2 = RoundPlayerService
+0246 | 									local Name = RoundPlayerService2:GetPlayerFromName(arg1.Character.Name)
+0247 | 									if Name then
+0248 | 										local ItemService2 = ItemService
+0249 | 										if ItemService2:GetItemFromID(ItemLinks.ItemOf(arg1.Module)) then
+0250 | 											Name:AddItemExperience(arg3[1], "Used")
+0251 | 										end
+0252 | 									end
+0253 | 								end
+0254 | 							end
+0255 | 						else
+0256 | 							return
+0257 | 						end
+0258 | 					else
+0259 | 						return
+0260 | 					end
+0261 | 				else
+0262 | 					return
+0263 | 				end
+0264 | 			end
+0265 | 		else
+0266 | 			return
+0267 | 		end
+0268 | 	else
+0269 | 		return
+0270 | 	end
+0271 | end
+0272 | function t.SetEquipInfo(arg1, arg2)
+0273 | 	--[[ line: 297 | upvalues: (ref) GameUIService, (ref) Registry]]
+0274 | 	if arg2 == 0 then
+0275 | 		arg1.Placing = nil
+0276 | 		if arg1.Building then
+0277 | 			arg1.Building:Destroy()
+0278 | 		end
+0279 | 		GameUIService:GetHud().SetPlacing(nil)
+0280 | 		GameUIService:SetType("Interact", "Placing", nil)
+0281 | 		return
+0282 | 	else
+0283 | 		local ById = Registry.GetById(arg2)
+0284 | 		if ById then
+0285 | 			local Module = ById.Module
+0286 | 			arg1.Placing = Module
+0287 | 			arg1:SetPlacingVisual(Module)
+0288 | 			GameUIService:GetHud().SetPlacing(arg2)
+0289 | 			GameUIService:SetType("Interact", "Placing", arg2)
+0290 | 		end
+0291 | 	end
+0292 | end
+0293 | function t.SetPlacingVisual(arg1, arg2)
+0294 | 	--[[ line: 318 | upvalues: none]]
+0295 | 	if arg1.Building then
+0296 | 		arg1.Building:Destroy()
+0297 | 	end
+0298 | 	local Clone = arg2.Client:Clone()
+0299 | 	arg1.Building = Clone
+0300 | 	Clone.Parent = workspace.CurrentCamera.Viewmodel
+0301 | 	for _, Descendant in pairs(Clone:GetDescendants()) do
+0302 | 		if Descendant:IsA("ParticleEmitter") or (Descendant:IsA("Beam") or (Descendant:IsA("Trail") or (Descendant:IsA("PointLight") or (Descendant:IsA("SpotLight") or (Descendant:IsA("SurfaceLight") or Descendant:IsA("SurfaceAppearance")))))) then
+0303 | 			Descendant:Destroy()
+0304 | 		elseif Descendant:IsA("BasePart") and Descendant.Transparency < 1 then
+0305 | 			Descendant.Material = Enum.Material.Neon
+0306 | 			if Descendant:IsA("MeshPart") then
+0307 | 				Descendant.TextureID = ""
+0308 | 			end
+0309 | 			Descendant.Transparency = 0.4
+0310 | 		elseif Descendant:IsA("Decal") or Descendant:IsA("Texture") then
+0311 | 			Descendant.Transparency = Descendant.Transparency + 0.4
+0312 | 		end
+0313 | 	end
+0314 | 	Clone.Name = "Visual"
+0315 | 	arg1.Building = Clone
+0316 | 	arg1.Valid = nil
+0317 | 	arg1.LastInvalidAt = nil
+0318 | 	arg1.PlacingID = arg2:GetAttribute("ID")
+0319 | end
+0320 | function t.GetClientData(_, _2, arg1)
+0321 | 	--[[ line: 345 | upvalues: none]]
+0322 | 	local _3 = arg1.Info
+0323 | 	return {}
+0324 | end
+0325 | local t2 = {
+0326 | 	Vector3.new(0.5, 0, 0.5),
+0327 | 	Vector3.new(-0.5, 0, 0.5),
+0328 | 	Vector3.new(0.5, 0, -0.5),
+0329 | 	Vector3.new(-0.5, 0, -0.5)
+0330 | }
+0331 | local Part = Instance.new("Part")
+0332 | local raycastParams = RaycastParams.new()
+0333 | raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+0334 | raycastParams.RespectCanCollide = true
+0335 | raycastParams.IgnoreWater = true
+0336 | local t3 = {
+0337 | 	{ "Players" },
+0338 | 	{ "Rigs" },
+0339 | 	{ "Vehicles" },
+0340 | 	{ "Effects", "Ignore" },
+0341 | 	{ "Effects", "Ragdolls" },
+0342 | 	{ "Effects", "Tools" },
+0343 | 	{ "Effects", "Tickets" },
+0344 | 	{ "Effects", "Collectables" },
+0345 | 	{ "Effects", "Portals" }
+0346 | }
+0347 | function t.WallBetween(arg1: {[any]: any}, arg2: CFrame)
+0348 | 	--[[ line: 381 | upvalues: (ref) t3, (copy) raycastParams]]
+0349 | 	local PrimaryPart = arg1.Character and arg1.Character.PrimaryPart
+0350 | 	if not PrimaryPart then return true end
+0351 | 	local t4 = {}
+0352 | 	if workspace.CurrentCamera then
+0353 | 		table.insert(t4, workspace.CurrentCamera)
+0354 | 	end
+0355 | 	for _, v1 in t3 do
+0356 | 		local workspace2 = workspace
+0357 | 		for _2, v2 in v1 do
+0358 | 			workspace2 = workspace2 and workspace2:FindFirstChild(v2)
+0359 | 		end
+0360 | 		if workspace2 then
+0361 | 			table.insert(t4, workspace2)
+0362 | 		end
+0363 | 	end
+0364 | 	raycastParams.FilterDescendantsInstances = t4
+0365 | 	local num = PrimaryPart.Position + Vector3.new(0, 1, 0)
+0366 | 	local num2 = arg2.Position + Vector3.new(0, 0.25, 0)
+0367 | 	return workspace:Raycast(num, num2 - num, raycastParams) ~= nil and true or workspace:Raycast(num2, num - num2, raycastParams) ~= nil
+0368 | end
+0369 | function t.GetClientPosition(arg1)
+0370 | 	--[[ line: 405 | upvalues: (ref) CharacterService, (ref) Aim, (ref) Inventory]]
+0371 | 	local LocalCharacter = CharacterService:GetLocalCharacter()
+0372 | 	if not LocalCharacter then
+0373 | 		return false, CFrame.identity
+0374 | 	end
+0375 | 	local State = LocalCharacter.DataRegistry:Get("State")
+0376 | 	if State == "Slide" or (State == "SlideAir" or State == "SlideCarry") then
+0377 | 		return false, CFrame.identity
+0378 | 	end
+0379 | 	if not (arg1.Character and arg1.Character.PrimaryPart) then
+0380 | 		return false, CFrame.identity
+0381 | 	end
+0382 | 	if not (arg1.Building and arg1.Building.PrimaryPart) then
+0383 | 		return false, CFrame.identity
+0384 | 	end
+0385 | 	local num = math.min(math.asin(LocalCharacter.DataRegistry:Get("LookCFrame").lookVector.Y), 0) * 3
+0386 | 	local View = Aim.View()
+0387 | 	local lookAt = CFrame.lookAt(Vector3.new(0, 0, 0), View.LookVector * Vector3.new(1, 0, 1))
+0388 | 	local copy = table.clone(arg1.Filter)
+0389 | 	arg1.RaycastParam.FilterDescendantsInstances = copy
+0390 | 	local Position = Raycast((arg1.Character.PrimaryPart.CFrame * CFrame.new(0, -1, 0)).Position, arg1.Character.PrimaryPart.CFrame.lookVector * (num + 6 + arg1.Building.PrimaryPart.Size.Z), arg1.RaycastParam).Position
+0391 | 	local TestCollision, v1 = arg1:TestCollision(CFrame.new(Position) * CFrame.lookAt(Vector3.new(0, 0, 0), View.LookVector * Vector3.new(1, 0, 1)) * CFrame.new(0, 0, arg1.Building.PrimaryPart.Size.Z / 2), arg1.Building.PrimaryPart.Size)
+0392 | 	local num2 = CFrame.new(v1) * lookAt
+0393 | 	if not TestCollision then return false, num2 end
+0394 | 	if arg1:TestHit(num2, arg1.Building.PrimaryPart.Size) then
+0395 | 		return false, num2
+0396 | 	end
+0397 | 	if workspace:Raycast(View.Position, num2.Position + Vector3.new(0, 0.1, 0) - View.Position, arg1.RaycastParam) then
+0398 | 		return false, num2
+0399 | 	end
+0400 | 	if arg1:WallBetween(num2) then return false, num2 end
+0401 | 	if arg1.DataRegistry:Get("DeployableLimit") <= 0 then
+0402 | 		return false, num2
+0403 | 	end
+0404 | 	if arg1.PlacingID and (Inventory.ConsumableCount(arg1.PlacingID) or 0) <= 0 then
+0405 | 		return false, num2
+0406 | 	end
+0407 | 	return true, num2
+0408 | end
+0409 | function t.TestCollision(arg1: {[any]: any}, arg2: CFrame, arg3: vector, _: CFrame)
+0410 | 	--[[ line: 470 | upvalues: (ref) t2]]
+0411 | 	local t4 = {}
+0412 | 	for _2, v1 in t2 do
+0413 | 		local cFrame = CFrame.new(v1 * arg3)
+0414 | 		local result = Raycast((arg2 * cFrame).Position, Vector3.new(0, -6, 0), arg1.RaycastParam)
+0415 | 		if result.Instance then
+0416 | 			table.insert(t4, { cFrame, result })
+0417 | 		end
+0418 | 	end
+0419 | 	local flag = true
+0420 | 	if #t4 >= 3 then
+0421 | 		local vec = Vector3.new(0, 0, 0)
+0422 | 		local Position = nil
+0423 | 		for _2, v1 in t4 do
+0424 | 			vec = vec + (CFrame.new(v1[2].Position) * CFrame.lookAt(Vector3.new(0, 0, 0), arg2.LookVector) * v1[1]:Inverse()).Position
+0425 | 			flag = (Position == nil or not (v1[2].Position.Y - Position.Y > 0.25)) and flag
+0426 | 			Position = v1[2].Position
+0427 | 		end
+0428 | 		return flag, vec / #t4
+0429 | 	end
+0430 | 	local flag2 = false
+0431 | 	local value = t4[1]
+0432 | 	if value then
+0433 | 		return flag2, (CFrame.new(value[2].Position) * CFrame.lookAt(Vector3.new(0, 0, 0), arg2.LookVector) * value[1]:Inverse()).Position
+0434 | 	end
+0435 | 	return flag2, (arg2 * CFrame.new(0, -6, 0)).Position
+0436 | end
+0437 | function t.TestHit(arg1, arg2, arg3)
+0438 | 	--[[ line: 511 | upvalues: (ref) Part]]
+0439 | 	Part.Size = arg3
+0440 | 	Part.CFrame = arg2 * CFrame.new(0, arg3.Y / 2, 0)
+0441 | 	if not arg1:VisiblePartFound(arg2) then return false end
+0442 | 	local overlapParams = OverlapParams.new()
+0443 | 	overlapParams.FilterDescendantsInstances = { workspace.Terrain, workspace.Map.Parts }
+0444 | 	overlapParams.FilterType = Enum.RaycastFilterType.Include
+0445 | 	overlapParams.RespectCanCollide = true
+0446 | 	overlapParams.MaxParts = 1
+0447 | 	if #workspace:GetPartsInPart(Part, overlapParams) <= 0 then
+0448 | 		local overlapParams2 = OverlapParams.new()
+0449 | 		overlapParams2.MaxParts = 1
+0450 | 		overlapParams2.FilterType = Enum.RaycastFilterType.Include
+0451 | 		local t4 = {}
+0452 | 		for _, Child in workspace.Effects.Deployables:GetChildren() do
+0453 | 			if Child.PrimaryPart then
+0454 | 				overlapParams2:AddToFilter(Child.PrimaryPart)
+0455 | 				if not Child.PrimaryPart.CanQuery then
+0456 | 					table.insert(t4, { Child.PrimaryPart, Child.PrimaryPart.CanQuery })
+0457 | 					Child.PrimaryPart.CanQuery = true
+0458 | 				end
+0459 | 			end
+0460 | 		end
+0461 | 		local PartsInPart = workspace:GetPartsInPart(Part, overlapParams2)
+0462 | 		for _, v1 in t4 do
+0463 | 			v1[1].CanQuery = v1[2]
+0464 | 		end
+0465 | 		return #PartsInPart > 0
+0466 | 	end
+0467 | 	return true
+0468 | end
+0469 | local raycastParams2 = RaycastParams.new()
+0470 | raycastParams2.FilterType = Enum.RaycastFilterType.Exclude
+0471 | raycastParams2.RespectCanCollide = true
+0472 | raycastParams2.IgnoreWater = true
+0473 | function t.VisiblePartFound(_, arg1)
+0474 | 	--[[ line: 559 | upvalues: (ref) raycastParams2]]
+0475 | 	local Position = arg1.Position
+0476 | 	raycastParams2.FilterDescendantsInstances = {
+0477 | 		workspace.CurrentCamera,
+0478 | 		workspace.Effects.Ignore,
+0479 | 		workspace.Effects.Ragdolls,
+0480 | 		workspace.Map.Parts.Water,
+0481 | 		workspace.Vehicles,
+0482 | 		workspace.Players,
+0483 | 		workspace.Map.InvisParts
+0484 | 	}
+0485 | 	local flag = false
+0486 | 	local v1 = nil
+0487 | 	while true do
+0488 | 		local Raycast2 = workspace:Raycast(Position, Vector3.new(0, -2, 0), raycastParams2)
+0489 | 		if Raycast2 and (Raycast2.Instance and (Raycast2.Instance.Name ~= "Terrain" and (Raycast2.Instance.Transparency > 0.8 or Raycast2.Instance:GetAttribute("Unbuildable")))) then
+0490 | 			local raycastParams3 = raycastParams2
+0491 | 			raycastParams3:AddToFilter(Raycast2.Instance)
+0492 | 		else
+0493 | 			flag = true
+0494 | 			v1 = Raycast2
+0495 | 		end
+0496 | 		if flag == true then
+0497 | 			return v1 and true or false
+0498 | 		end
+0499 | 	end
+0500 | end
+0501 | function t.TestPathfindable(arg1, arg2)
+0502 | 	--[[ line: 586 | upvalues: (ref) ReplicatedStorage]]
+0503 | 	local Path = game:GetService("PathfindingService"):CreatePath({
+0504 | 		AgentRadius = arg1.Character.PrimaryPart.Size.X / 2,
+0505 | 		AgentHeight = arg1.Character.PrimaryPart.Size.Y,
+0506 | 		AgentCanJump = true,
+0507 | 		WaypointSpacing = 1 / 0,
+0508 | 		Costs = {
+0509 | 			Door = 1,
+0510 | 			HighCost = 1.4,
+0511 | 			PathAvoidance = 1.1,
+0512 | 			Ladders = 1.2,
+0513 | 			Water = 2
+0514 | 		},
+0515 | 		PathSettings = { SupportPartialPath = true }
+0516 | 	})
+0517 | 	local v1, v2 = nil
+0518 | 	for _, Child in workspace.Map.Parts.Spawns:GetChildren() do
+0519 | 		local magnitude = (Child.Position - arg1.Character.PrimaryPart.Position).magnitude
+0520 | 		if not v1 or magnitude < v2 then
+0521 | 			v1 = Child
+0522 | 			v2 = magnitude
+0523 | 		end
+0524 | 	end
+0525 | 	if v1 then
+0526 | 		local p = arg2.p
+0527 | 		local ok, result = pcall(function()
+0528 | 			--[[ line: 616 | upvalues: (copy) Path, (ref) v1, (copy) p]]
+0529 | 			local Path2 = Path
+0530 | 			Path2:ComputeAsync(v1.Position + Vector3.new(0, 2, 0), p)
+0531 | 		end)
+0532 | 		if not ok then
+0533 | 			warn((("[Build] teleporter reachability unchecked: %*"):format(result)))
+0534 | 			return true
+0535 | 		end
+0536 | 		local flag = true
+0537 | 		if Path.Status == Enum.PathStatus.Success then
+0538 | 			local Waypoints = Path:GetWaypoints()
+0539 | 			local Waypoint = Waypoints[#Waypoints]
+0540 | 			if Waypoint == nil or ((Waypoint.Position - p) * Vector3.new(1, 0.3, 1)).Magnitude > 3 then
+0541 | 				flag = false
+0542 | 			end
+0543 | 		end
+0544 | 		if Path.Status ~= Enum.PathStatus.Success or flag == false then
+0545 | 			ReplicatedStorage.Remotes.UI.SharedUISetType:FireClient(game.Players:FindFirstChild(arg1.Character.Name), "Notification", "Message", "Teleporter is out of bounds! Please place within the map bounds.", "Error")
+0546 | 			return false
+0547 | 		end
+0548 | 		return true
+0549 | 	end
+0550 | 	return true
+0551 | end
+0552 | return t
+
+==================================================
+MATCH #14
+PATH: ReplicatedStorage.Objects.Game.Tool.Tasks.Types.RadioTarget
+CLASS: ModuleScript
+SCORE: 10
+LINES: 103
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local ItemLinks = require(game:GetService("ReplicatedStorage").Shared.Misc.ItemLinks)
+0004 | local ServerScriptService = game:GetService("ServerScriptService")
+0005 | local RunService = game:GetService("RunService")
+0006 | local Aim = require(game:GetService("ReplicatedStorage").Shared.Misc.Aim)
+0007 | local RoundPlayerService = nil
+0008 | if RunService:IsServer() then
+0009 | 	RoundPlayerService = require(ServerScriptService.Services.Logic.RoundPlayerService)
+0010 | end
+0011 | local CharacterService, ItemService = nil
+0012 | if RunService:IsServer() then
+0013 | 	CharacterService = require(ServerScriptService.Services.Asset.CharacterService)
+0014 | 	ItemService = require(ServerScriptService.Services.Items.ItemService)
+0015 | end
+0016 | local t = {}
+0017 | t.__index = t
+0018 | t.NoServerUpdate = true
+0019 | function t.new(arg1)
+0020 | 	--[[ line: 28 | upvalues: (ref) t]]
+0021 | 	return (setmetatable(setmetatable({
+0022 | 		Module = arg1.Module,
+0023 | 		Info = arg1.Info,
+0024 | 		Character = arg1.Character,
+0025 | 		DataRegistry = arg1.DataRegistry
+0026 | 	}, t), t))
+0027 | end
+0028 | function t.Init(arg1, arg2)
+0029 | 	--[[ line: 39 | upvalues: none]]
+0030 | 	arg1.Info = arg2.Info
+0031 | end
+0032 | function t.ActivateClient(arg1, _, arg2)
+0033 | 	--[[ line: 45 | upvalues: (ref) Aim]]
+0034 | 	local Info = arg2.Info
+0035 | 	local Character = Aim.Pointer(arg1.Character)
+0036 | 	local num = Character.Position + Character.LookVector * 50
+0037 | 	local lookVector = CFrame.new(arg1.Character.HumanoidRootPart.HeadPos.WorldPosition, num).lookVector
+0038 | 	local num2 = 0
+0039 | 	local Tag = nil
+0040 | 	for _2, Child in pairs(workspace.Players:GetChildren()) do
+0041 | 		if Child:GetAttribute("Team") ~= arg1.Character:GetAttribute("Team") and Child:GetAttribute("Team") ~= "Decoys" then
+0042 | 			local lookVector2 = lookVector:Dot(CFrame.new(arg1.Character.HumanoidRootPart.HeadPos.WorldPosition, Child.PrimaryPart.Position).lookVector)
+0043 | 			if (Info.MinDot or 0.75) <= lookVector2 and num2 < lookVector2 then
+0044 | 				local raycastParams = RaycastParams.new()
+0045 | 				raycastParams.FilterDescendantsInstances = { workspace.Map.Parts, Child }
+0046 | 				raycastParams.FilterType = Enum.RaycastFilterType.Include
+0047 | 				raycastParams.CollisionGroup = "Raycast"
+0048 | 				local Raycast = workspace:Raycast(arg1.Character.HumanoidRootPart.HeadPos.WorldPosition, Child.PrimaryPart.Position - arg1.Character.PrimaryPart.Position, raycastParams)
+0049 | 				if Raycast and (Raycast.Instance and Raycast.Instance:IsDescendantOf(Child)) then
+0050 | 					Tag = Child:GetAttribute("Tag")
+0051 | 					num2 = lookVector2
+0052 | 				end
+0053 | 			end
+0054 | 		end
+0055 | 	end
+0056 | 	return Tag, {}, Tag, {}
+0057 | end
+0058 | function t.UpdateClient(_, _2) end
+0059 | function t.UpdateServer(_, _2) end
+0060 | function t.ActivateServer(arg1, _, arg2, arg3)
+0061 | 	--[[ line: 87 | upvalues: (ref) CharacterService, (ref) RoundPlayerService, (ref) ItemService, (ref) ItemLinks]]
+0062 | 	local Info = arg2.Info
+0063 | 	local v1 = nil
+0064 | 	for _2, Child in pairs(workspace.Players:GetChildren()) do
+0065 | 		if Child:GetAttribute("Tag") == arg3 and Child:GetAttribute("Team") ~= arg1.Character:GetAttribute("Team") then
+0066 | 			v1 = Child
+0067 | 		end
+0068 | 	end
+0069 | 	if v1 ~= nil then
+0070 | 		local raycastParams = RaycastParams.new()
+0071 | 		raycastParams.FilterDescendantsInstances = { workspace.Map.Parts, v1 }
+0072 | 		raycastParams.FilterType = Enum.RaycastFilterType.Include
+0073 | 		raycastParams.CollisionGroup = "Raycast"
+0074 | 		local Raycast = workspace:Raycast(arg1.Character.HumanoidRootPart.HeadPos.WorldPosition, v1.PrimaryPart.Position - arg1.Character.PrimaryPart.HeadPos.WorldPosition, raycastParams)
+0075 | 		if Raycast and (Raycast.Instance and Raycast.Instance:IsDescendantOf(v1)) then
+0076 | 			arg3 = v1:GetAttribute("Tag")
+0077 | 			local CharacterFromTag = CharacterService:GetCharacterFromTag(arg3)
+0078 | 			if CharacterFromTag and Info.NextbotSpeedMultiplier then
+0079 | 				if not CharacterFromTag.TargetMultipliers then
+0080 | 					CharacterFromTag.TargetMultipliers = {}
+0081 | 				end
+0082 | 				CharacterFromTag.TargetMultipliers.Radio = { tick() + 3, Info.NextbotSpeedMultiplier, arg1.Character }
+0083 | 			end
+0084 | 		end
+0085 | 		local RoundPlayerService2 = RoundPlayerService
+0086 | 		local Name = RoundPlayerService2:GetPlayerFromName(arg1.Character.Name)
+0087 | 		if Name then
+0088 | 			local ItemService2 = ItemService
+0089 | 			local ItemFromID = ItemService2:GetItemFromID(ItemLinks.ItemOf(arg1.Module))
+0090 | 			if ItemFromID then
+0091 | 				Name:AddItemExperience(ItemFromID:GetAttribute("ID"), "Activated")
+0092 | 			end
+0093 | 		end
+0094 | 	end
+0095 | 	return arg3
+0096 | end
+0097 | function t.GetClientData(_, _2, arg1)
+0098 | 	--[[ line: 133 | upvalues: none]]
+0099 | 	local _3 = arg1.Info
+0100 | 	return {}
+0101 | end
+0102 | function t.SetEquipInfo(_, _2) end
+0103 | return t
+
+==================================================
+MATCH #15
+PATH: ReplicatedStorage.Objects.Game.Tool.Tasks.Types.Projectile
+CLASS: ModuleScript
+SCORE: 10
+LINES: 164
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local ItemLinks = require(game:GetService("ReplicatedStorage").Shared.Misc.ItemLinks)
+0004 | local t = {}
+0005 | t.__index = t
+0006 | local ReplicatedStorage = game:GetService("ReplicatedStorage")
+0007 | local ServerScriptService = game:GetService("ServerScriptService")
+0008 | local RunService = game:GetService("RunService")
+0009 | local Services = ReplicatedStorage:WaitForChild("Services")
+0010 | require(Services:WaitForChild("Asset"):WaitForChild("CharacterService"))
+0011 | require(Services:WaitForChild("Client"):WaitForChild("EffectsService"))
+0012 | local SharedUIService = require(Services:WaitForChild("UI"):WaitForChild("SharedUIService"))
+0013 | local GenericImpulse = require(Services:WaitForChild("Shared"):WaitForChild("GenericImpulse"))
+0014 | local SeatedVehicle = require(ReplicatedStorage.Shared.Misc.SeatedVehicle)
+0015 | local Aim = require(ReplicatedStorage.Shared.Misc.Aim)
+0016 | local RoundPlayerService, ItemService = nil
+0017 | if RunService:IsServer() then
+0018 | 	RoundPlayerService = require(ServerScriptService.Services.Logic.RoundPlayerService)
+0019 | 	ItemService = require(ServerScriptService.Services.Items.ItemService)
+0020 | end
+0021 | function lerp(arg1, arg2, arg3)
+0022 | 	--[[ line: 36 | upvalues: none]]
+0023 | 	return arg1 + (arg2 - arg1) * arg3
+0024 | end
+0025 | local function onVehicle(arg1: userdata, arg2: vector)
+0026 | 	--[[ line: 40 | upvalues: none]]
+0027 | 	local BoundingBox, v1 = arg1:GetBoundingBox()
+0028 | 	local PointToObjectSpace = BoundingBox:PointToObjectSpace(arg2)
+0029 | 	local num = v1 / 2 + Vector3.new(5, 5, 5)
+0030 | 	return math.abs(PointToObjectSpace.X) <= num.X and math.abs(PointToObjectSpace.Y) <= num.Y and math.abs(PointToObjectSpace.Z) <= num.Z
+0031 | end
+0032 | function t.new(arg1)
+0033 | 	--[[ line: 47 | upvalues: (ref) t]]
+0034 | 	return (setmetatable(setmetatable({
+0035 | 		Module = arg1.Module,
+0036 | 		Info = arg1.Info,
+0037 | 		Character = arg1.Character,
+0038 | 		DataRegistry = arg1.DataRegistry
+0039 | 	}, t), t))
+0040 | end
+0041 | function t.Init(arg1, arg2)
+0042 | 	--[[ line: 58 | upvalues: none]]
+0043 | 	arg1.MethodReferenceInfo = arg2.Info
+0044 | 	arg1.Spread = {
+0045 | 		Max = arg1.MethodReferenceInfo.SpreadInfo.MaxSpread,
+0046 | 		Min = arg1.MethodReferenceInfo.SpreadInfo.MinSpread,
+0047 | 		ReductionRate = arg1.MethodReferenceInfo.SpreadInfo.ReductionRate,
+0048 | 		Value = arg1.MethodReferenceInfo.SpreadInfo.MinSpread
+0049 | 	}
+0050 | end
+0051 | function t.UpdateSpread(arg1, arg2)
+0052 | 	--[[ line: 68 | upvalues: none]]
+0053 | 	arg1.Spread.Value = math.clamp(arg1.Spread.Value - arg1.Spread.ReductionRate * arg2, arg1.Spread.Min, arg1.Spread.Max)
+0054 | end
+0055 | function t.IncrementSpread(arg1, arg2)
+0056 | 	--[[ line: 72 | upvalues: none]]
+0057 | 	arg1.Spread.Value = math.clamp(arg1.Spread.Value + arg2, arg1.Spread.Min, arg1.Spread.Max)
+0058 | end
+0059 | function t.ActivateClient(arg1, _, arg2)
+0060 | 	--[[ line: 78 | upvalues: (ref) Aim, (ref) SeatedVehicle]]
+0061 | 	local Info = arg2.Info
+0062 | 	local lookVector = arg1.DataRegistry:Get("LookCFrame").lookVector
+0063 | 	if Aim.UsesHand(arg1.Character) then
+0064 | 		local Get, v1 = Aim.Get(arg1.Character, arg1.DataRegistry)
+0065 | 		lookVector = { v1.LookVector, Get }
+0066 | 	end
+0067 | 	if Info.VehicleMuzzle then
+0068 | 		local VehicleMuzzle = Info.VehicleMuzzle
+0069 | 		if typeof(VehicleMuzzle) == "table" then
+0070 | 			arg1.NextMuzzle = (arg1.NextMuzzle or 0) % #VehicleMuzzle + 1
+0071 | 			VehicleMuzzle = VehicleMuzzle[arg1.NextMuzzle]
+0072 | 		end
+0073 | 		local MuzzleAim, v1 = SeatedVehicle.MuzzleAim(arg1.Character, VehicleMuzzle, Info.AimCone)
+0074 | 		lookVector = MuzzleAim and v1 and { v1, MuzzleAim } or lookVector
+0075 | 	end
+0076 | 	if Info.SpreadIncrease then
+0077 | 		arg1:IncrementSpread(Info.SpreadIncrease)
+0078 | 	end
+0079 | 	return lookVector, nil, nil, nil
+0080 | end
+0081 | function t.UpdateClient(arg1, arg2, arg3)
+0082 | 	--[[ line: 112 | upvalues: (ref) SharedUIService]]
+0083 | 	arg1:UpdateSpread(arg2)
+0084 | 	if arg3 then
+0085 | 		local SharedUIService2 = SharedUIService
+0086 | 		SharedUIService2:SetType("Crosshair", "Size", 28 + arg1.Spread.Value * 6)
+0087 | 	end
+0088 | end
+0089 | function t.GetClientData(arg1, _, _2)
+0090 | 	--[[ line: 121 | upvalues: none]]
+0091 | 	return arg1.DataRegistry:Get("LookCFrame").lookVector
+0092 | end
+0093 | function t.UpdateServer(arg1, arg2)
+0094 | 	--[[ line: 131 | upvalues: none]]
+0095 | 	arg1:UpdateSpread(arg2)
+0096 | end
+0097 | function t.ActivateServer(arg1, _, arg2, arg3)
+0098 | 	--[[ line: 135 | upvalues: (ref) SeatedVehicle, (ref) onVehicle, (ref) GenericImpulse, (ref) RoundPlayerService, (ref) ItemService, (ref) ItemLinks]]
+0099 | 	local Info = arg2.Info
+0100 | 	local t2 = {}
+0101 | 	if Info.Projectile then
+0102 | 		local value
+0103 | 		if typeof(arg3) == "table" then
+0104 | 			local value2 = arg3[1]
+0105 | 			value = arg3[2]
+0106 | 			arg3 = value2
+0107 | 		else
+0108 | 			value = nil
+0109 | 		end
+0110 | 		local Unit = ((typeof(arg3) ~= "Vector3" or arg3.Magnitude < 0.001) and Vector3.new(0, 0, -1) or arg3).Unit
+0111 | 		local PrimaryPart = arg1.Character.PrimaryPart
+0112 | 		local Character
+0113 | 		if Info.VehicleMuzzle then
+0114 | 			Character = SeatedVehicle.Get(arg1.Character)
+0115 | 		else
+0116 | 			Character = nil
+0117 | 		end
+0118 | 		local WorldPosition = arg1.Character.HumanoidRootPart.HeadPos.WorldPosition
+0119 | 		if typeof(value) == "Vector3" then
+0120 | 			if Character then
+0121 | 				if PrimaryPart then
+0122 | 					if (value - PrimaryPart.Position).Magnitude > 60 then
+0123 | 						if onVehicle(Character, value) then
+0124 | 							WorldPosition = value
+0125 | 						end
+0126 | 					else
+0127 | 						WorldPosition = value
+0128 | 					end
+0129 | 				end
+0130 | 			elseif not ((value - WorldPosition).Magnitude > 6) then
+0131 | 				WorldPosition = value
+0132 | 			end
+0133 | 		end
+0134 | 		local GenericImpulse2 = GenericImpulse
+0135 | 		GenericImpulse2:Impulse("Projectile", {
+0136 | 			Projectile = Info.Projectile,
+0137 | 			Speed = Info.Speed,
+0138 | 			Start = WorldPosition,
+0139 | 			Look = Unit,
+0140 | 			Ignore = Character,
+0141 | 			ExplosionType = Info.ExplosionType,
+0142 | 			Gravity = Info.Gravity,
+0143 | 			Creator = arg1.Character,
+0144 | 			Lifetime = Info.Lifetime,
+0145 | 			ServerEnabled = game:GetService("RunService"):IsServer(),
+0146 | 			DamageInterval = Info.DamageInterval,
+0147 | 			Radius = Info.Radius
+0148 | 		})
+0149 | 		if Info.SpreadIncrease then
+0150 | 			arg1:IncrementSpread(Info.SpreadIncrease)
+0151 | 		end
+0152 | 		local RoundPlayerService2 = RoundPlayerService
+0153 | 		local Name = RoundPlayerService2:GetPlayerFromName(arg1.Character.Name)
+0154 | 		if Name then
+0155 | 			local ItemService2 = ItemService
+0156 | 			local ItemFromID = ItemService2:GetItemFromID(ItemLinks.ItemOf(arg1.Module))
+0157 | 			if ItemFromID then
+0158 | 				Name:AddItemExperience(ItemFromID:GetAttribute("ID"), "Activated")
+0159 | 			end
+0160 | 		end
+0161 | 		return t2
+0162 | 	end
+0163 | end
+0164 | return t
+
+==================================================
+MATCH #16
+PATH: ReplicatedStorage.Objects.Game.Tool.Tasks.Types.Portal
+CLASS: ModuleScript
+SCORE: 10
+LINES: 202
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local ItemLinks = require(game:GetService("ReplicatedStorage").Shared.Misc.ItemLinks)
+0004 | local ServerScriptService = game:GetService("ServerScriptService")
+0005 | local RunService = game:GetService("RunService")
+0006 | local Aim = require(game:GetService("ReplicatedStorage").Shared.Misc.Aim)
+0007 | local RoundPlayerService, ItemService = nil
+0008 | if RunService:IsServer() then
+0009 | 	RoundPlayerService = require(ServerScriptService.Services.Logic.RoundPlayerService)
+0010 | 	ItemService = require(ServerScriptService.Services.Items.ItemService)
+0011 | end
+0012 | local function makeMapRaycastParams(arg1: {[any]: any}?)
+0013 | 	--[[ line: 34 | upvalues: none]]
+0014 | 	local raycastParams = RaycastParams.new()
+0015 | 	raycastParams.FilterType = Enum.RaycastFilterType.Include
+0016 | 	raycastParams.IgnoreWater = true
+0017 | 	raycastParams.CollisionGroup = "Raycast"
+0018 | 	local t = { workspace.Map.Parts, workspace.Terrain }
+0019 | 	if arg1 then
+0020 | 		for _, value in ipairs(arg1) do
+0021 | 			table.insert(t, value)
+0022 | 		end
+0023 | 	end
+0024 | 	raycastParams.FilterDescendantsInstances = t
+0025 | 	return raycastParams
+0026 | end
+0027 | local function isNonPortalableSurface(arg1: userdata)
+0028 | 	--[[ line: 50 | upvalues: none]]
+0029 | 	local Map = workspace.Map
+0030 | 	return arg1.Transparency == 1 or (arg1:IsDescendantOf(Map.InvisParts) or arg1:IsDescendantOf(Map.Parts.Interactables) or (arg1:IsDescendantOf(Map.Parts.Objectives) or arg1:IsDescendantOf(Map.Parts.Ladders)))
+0031 | end
+0032 | local function withPortalHitboxes(arg1: string, arg2: (...any) -> ...any)
+0033 | 	--[[ line: 59 | upvalues: none]]
+0034 | 	local t = {}
+0035 | 	for _, Child in ipairs(workspace.Effects.Portals:GetChildren()) do
+0036 | 		if Child.Name ~= "Portal" .. arg1 then
+0037 | 			Child.Hitbox.CanQuery = true
+0038 | 			table.insert(t, Child.Hitbox)
+0039 | 		end
+0040 | 	end
+0041 | 	local ok, result = pcall(arg2, t)
+0042 | 	for _, Child in ipairs(workspace.Effects.Portals:GetChildren()) do
+0043 | 		Child.Hitbox.CanQuery = false
+0044 | 	end
+0045 | 	if not ok then
+0046 | 		warn("[PortalAbility] hitbox check error: " .. tostring(result))
+0047 | 		return nil
+0048 | 	end
+0049 | 	return result
+0050 | end
+0051 | local t = {}
+0052 | t.__index = t
+0053 | local Services = game:GetService("ReplicatedStorage"):WaitForChild("Services")
+0054 | require(Services:WaitForChild("Asset"):WaitForChild("CharacterService"))
+0055 | require(Services:WaitForChild("Client"):WaitForChild("EffectsService"))
+0056 | local SharedUIService = require(Services:WaitForChild("UI"):WaitForChild("SharedUIService"))
+0057 | function lerp(arg1, arg2, arg3)
+0058 | 	--[[ line: 93 | upvalues: none]]
+0059 | 	return arg1 + (arg2 - arg1) * arg3
+0060 | end
+0061 | function t.new(arg1)
+0062 | 	--[[ line: 97 | upvalues: (ref) makeMapRaycastParams, (copy) t]]
+0063 | 	return (setmetatable(setmetatable({
+0064 | 		Module = arg1.Module,
+0065 | 		Info = arg1.Info,
+0066 | 		Character = arg1.Character,
+0067 | 		DataRegistry = arg1.DataRegistry,
+0068 | 		_mapParams = makeMapRaycastParams(),
+0069 | 		_mapParamsWithInvis = makeMapRaycastParams({ workspace.Map.InvisParts })
+0070 | 	}, t), t))
+0071 | end
+0072 | function t.Init(arg1, arg2)
+0073 | 	--[[ line: 111 | upvalues: none]]
+0074 | 	arg1.MethodReferenceInfo = arg2.Info
+0075 | 	arg1.Spread = {
+0076 | 		Max = arg1.MethodReferenceInfo.SpreadInfo.MaxSpread,
+0077 | 		Min = arg1.MethodReferenceInfo.SpreadInfo.MinSpread,
+0078 | 		ReductionRate = arg1.MethodReferenceInfo.SpreadInfo.ReductionRate,
+0079 | 		Value = arg1.MethodReferenceInfo.SpreadInfo.MinSpread
+0080 | 	}
+0081 | end
+0082 | function t.UpdateSpread(arg1, arg2)
+0083 | 	--[[ line: 121 | upvalues: none]]
+0084 | 	arg1.Spread.Value = math.clamp(arg1.Spread.Value - arg1.Spread.ReductionRate * arg2, arg1.Spread.Min, arg1.Spread.Max)
+0085 | end
+0086 | function t.IncrementSpread(arg1, arg2)
+0087 | 	--[[ line: 125 | upvalues: none]]
+0088 | 	arg1.Spread.Value = math.clamp(arg1.Spread.Value + arg2, arg1.Spread.Min, arg1.Spread.Max)
+0089 | end
+0090 | function t.IsPortalPossible(arg1: {[any]: any}, arg2: vector, arg3: vector, arg4: string)
+0091 | 	--[[ line: 129 | upvalues: (ref) isNonPortalableSurface, (copy) withPortalHitboxes]]
+0092 | 	local cFrame = CFrame.new(arg2, arg2 + arg3)
+0093 | 	local num = arg2 + arg3
+0094 | 	local num2 = cFrame.UpVector * 4.375
+0095 | 	local num3 = cFrame.RightVector * 2.75
+0096 | 	local t2 = {
+0097 | 		num + num2 + num3,
+0098 | 		num + num2 - num3,
+0099 | 		num - num2 + num3,
+0100 | 		num - num2 - num3,
+0101 | 		num
+0102 | 	}
+0103 | 	local num4 = (-num + arg2) * 1.1
+0104 | 	local t3 = {}
+0105 | 	for i, value in ipairs(t2) do
+0106 | 		if value ~= num and workspace:Raycast(num, value - num, arg1._mapParams) then
+0107 | 			return false
+0108 | 		end
+0109 | 		local Raycast = workspace:Raycast(value, num4, arg1._mapParams)
+0110 | 		if not Raycast then return false end
+0111 | 		if isNonPortalableSurface(Raycast.Instance) then return false end
+0112 | 		t3[i] = Raycast.Position
+0113 | 	end
+0114 | 	local Unit = (t3[2] - t3[4]).Unit
+0115 | 	local Unit2 = (t3[3] - t3[4]).Unit
+0116 | 	local Cross = Unit2:Cross(Unit)
+0117 | 	if (CFrame.new(0, 0, 0, Unit2.X, Cross.X, -Unit.X, Unit2.Y, Cross.Y, -Unit.Y, Unit2.Z, Cross.Z, -Unit.Z).UpVector + arg3).Magnitude >= 0.02 then
+0118 | 		return false
+0119 | 	end
+0120 | 	local result = withPortalHitboxes(arg4, function(arg5: {[any]: any})
+0121 | 		--[[ line: 177 | upvalues: (copy) arg2, (copy) arg3]]
+0122 | 		local overlapParams = OverlapParams.new()
+0123 | 		overlapParams.FilterDescendantsInstances = arg5
+0124 | 		overlapParams.FilterType = Enum.RaycastFilterType.Include
+0125 | 		overlapParams.MaxParts = 1
+0126 | 		overlapParams.CollisionGroup = "Default"
+0127 | 		return workspace:GetPartBoundsInBox(CFrame.new(arg2 + arg3 * 0.5, arg2 + arg3), Vector3.new(5.5, 8.75, 1), overlapParams)
+0128 | 	end)
+0129 | 	if result and #result > 0 then return false end
+0130 | 	local num5 = CFrame.lookAt(arg2, arg2 + arg3) + arg3 * 1.525
+0131 | 	local overlapParams = OverlapParams.new()
+0132 | 	overlapParams.FilterType = Enum.RaycastFilterType.Exclude
+0133 | 	overlapParams.CollisionGroup = "EverythingButPlayers"
+0134 | 	overlapParams.MaxParts = 1
+0135 | 	return not (#workspace:GetPartBoundsInBox(num5, Vector3.new(5.5, 8.75, 3), overlapParams) > 0)
+0136 | end
+0137 | function t.ActivateClient(arg1, _, arg2)
+0138 | 	--[[ line: 213 | upvalues: (ref) Aim, (ref) isNonPortalableSurface]]
+0139 | 	local Info = arg2.Info
+0140 | 	local Get, v1 = Aim.Get(arg1.Character, arg1.DataRegistry)
+0141 | 	local num = math.random(-arg1.Spread.Value * 100, arg1.Spread.Value * 100) / 100
+0142 | 	local num2 = math.random(-arg1.Spread.Value * 100, arg1.Spread.Value * 100) / 100
+0143 | 	local num3 = (v1 * CFrame.Angles(math.rad(num), math.rad(num2), 0)).LookVector * (Info.Range or 400)
+0144 | 	local Raycast = workspace:Raycast(Get, num3, arg1._mapParamsWithInvis)
+0145 | 	local Spherecast = workspace:Spherecast(Get, 0.35, num3, arg1._mapParams)
+0146 | 	local flag = Spherecast and (Spherecast.Instance and (Raycast and (Raycast.Instance and Raycast.Instance == Spherecast.Instance))) and true or false
+0147 | 	local Position, t2, t3
+0148 | 	if Raycast and flag then
+0149 | 		Position = Raycast.Position
+0150 | 		local IsPortalPossible
+0151 | 		if isNonPortalableSurface(Raycast.Instance) then
+0152 | 			IsPortalPossible = false
+0153 | 		else
+0154 | 			IsPortalPossible = arg1:IsPortalPossible(Raycast.Position, Raycast.Normal, Info.Color)
+0155 | 		end
+0156 | 		t2 = { Raycast.Position, Raycast.Normal, IsPortalPossible }
+0157 | 		t3 = { Raycast.Position, Raycast.Normal, IsPortalPossible }
+0158 | 	else
+0159 | 		Position = Get + num3
+0160 | 		t2 = { Position }
+0161 | 		t3 = { Position }
+0162 | 	end
+0163 | 	if Info.SpreadIncrease then
+0164 | 		arg1:IncrementSpread(Info.SpreadIncrease)
+0165 | 	end
+0166 | 	return Position, t2, t3, nil
+0167 | end
+0168 | function t.UpdateClient(arg1, arg2, arg3)
+0169 | 	--[[ line: 274 | upvalues: (ref) SharedUIService]]
+0170 | 	arg1:UpdateSpread(arg2)
+0171 | 	if arg3 then
+0172 | 		local SharedUIService2 = SharedUIService
+0173 | 		SharedUIService2:SetType("Crosshair", "Size", 28 + arg1.Spread.Value * 6)
+0174 | 	end
+0175 | end
+0176 | function t.GetClientData(_, _2, _3) end
+0177 | function t.UpdateServer(arg1, arg2)
+0178 | 	--[[ line: 291 | upvalues: none]]
+0179 | 	arg1:UpdateSpread(arg2)
+0180 | end
+0181 | function t.ActivateServer(arg1, _, arg2, arg3)
+0182 | 	--[[ line: 295 | upvalues: (ref) RoundPlayerService, (ref) ItemService, (ref) ItemLinks]]
+0183 | 	local Info = arg2.Info
+0184 | 	local WorldPosition = arg1.Character.HumanoidRootPart.HeadPos.WorldPosition
+0185 | 	local num = (arg3 - WorldPosition) * 1.1
+0186 | 	local Raycast = workspace:Raycast(WorldPosition, num, arg1._mapParams)
+0187 | 	local t2 = Raycast and { Raycast.Position, Raycast.Normal } or nil
+0188 | 	if Info.SpreadIncrease then
+0189 | 		arg1:IncrementSpread(Info.SpreadIncrease)
+0190 | 	end
+0191 | 	local RoundPlayerService2 = RoundPlayerService
+0192 | 	local Name = RoundPlayerService2:GetPlayerFromName(arg1.Character.Name)
+0193 | 	if Name then
+0194 | 		local ItemService2 = ItemService
+0195 | 		local ItemFromID = ItemService2:GetItemFromID(ItemLinks.ItemOf(arg1.Module))
+0196 | 		if ItemFromID then
+0197 | 			Name:AddItemExperience(ItemFromID:GetAttribute("ID"), "Activated")
+0198 | 		end
+0199 | 	end
+0200 | 	return t2
+0201 | end
+0202 | return t
+
+==================================================
+MATCH #17
+PATH: ReplicatedStorage.Objects.Game.Tool.Tasks.Types.Melee
+CLASS: ModuleScript
+SCORE: 10
+LINES: 395
+MODE: RELEVANT EXCERPTS
+==================================================
+
+----- LINES 210-305 -----
+0210 | 					end
+0211 | 					WallHitConfirmed = flag2 and true or WallHitConfirmed
+0212 | 					local raycastParams = RaycastParams.new()
+0213 | 					raycastParams.FilterType = Enum.RaycastFilterType.Include
+0214 | 					raycastParams.IgnoreWater = true
+0215 | 					raycastParams.FilterDescendantsInstances = { v1, workspace.Map.Parts }
+0216 | 					raycastParams.CollisionGroup = "Raycast"
+0217 | 					workspace:Raycast(arg1.Character.HumanoidRootPart.HeadPos.WorldPosition, (v1.PrimaryPart.Position - arg1.Character.PrimaryPart.Position).unit * ((Info.Range or 6) + 5), raycastParams)
+0218 | 					if FriendlyFire.CanHurt(arg1.Character, v1) and (v1:GetAttribute("Team") ~= "Decoys" and flag2) then
+0219 | 						local Damage = Info.Damage or 0
+0220 | 						local CharacterService3 = CharacterService
+0221 | 						local CharacterFromTag = CharacterService3:GetCharacterFromTag(v1:GetAttribute("Tag"))
+0222 | 						CharacterFromTag:Damage({
+0223 | 							Damage = math.floor(Damage + 0.5),
+0224 | 							Actor = arg1.Character,
+0225 | 							Recipient = v1,
+0226 | 							Instakill = Info.Instakill,
+0227 | 							Limb = "Torso",
+0228 | 							Velocity = CFrame.new(arg1.Character.PrimaryPart.Position, v1.PrimaryPart.Position).lookVector * 40
+0229 | 						})
+0230 | 						flag = Info.SuccessImmortalLength and true or flag
+0231 | 						if Info.StunAI and v1:GetAttribute("AI") then
+0232 | 							CharacterFromTag.DataRegistry:Set("Stunned", tick() + Info.SuccessStunLength)
+0233 | 							MissionService.Report(game.Players:GetPlayerFromCharacter(arg1.Character), "Stuns", 1, arg1.Module.Name)
+0234 | 						end
+0235 | 						t2 = { value2, value3, 0 }
+0236 | 						local RoundPlayerService2 = RoundPlayerService
+0237 | 						local Name = RoundPlayerService2:GetPlayerFromName(arg1.Character.Name)
+0238 | 						if Name then
+0239 | 							local ItemService2 = ItemService
+0240 | 							local ItemFromID = ItemService2:GetItemFromID(ItemLinks.ItemOf(arg1.Module))
+0241 | 							if ItemFromID then
+0242 | 								Name:AddItemExperience(ItemFromID:GetAttribute("ID"), "Activated")
+0243 | 							end
+0244 | 						end
+0245 | 					else
+0246 | 						t2 = { value2, value3, value4 }
+0247 | 					end
+0248 | 				else
+0249 | 					t2 = { value2, value3, value4 }
+0250 | 				end
+0251 | 			end
+0252 | 		else
+0253 | 			WallHitConfirmed = false
+0254 | 			t2 = nil
+0255 | 		end
+0256 | 		if not WallHitConfirmed then
+0257 | 			arg1:SelfDamageTest(Info, nil)
+0258 | 		end
+0259 | 		if flag == true then
+0260 | 			local CharacterService3 = CharacterService
+0261 | 			CharacterService3:GetCharacterFromTag(arg1.Character:GetAttribute("Tag")).DataRegistry:Set("Immortal", tick() + Info.SuccessImmortalLength)
+0262 | 			ReplicatedStorage.Remotes.UI.SharedUISetType:FireClient(game.Players[arg1.Character.Name], "Vignette", Color3.new(0.3, 0.6, 1), Info.SuccessImmortalLength)
+0263 | 		end
+0264 | 		return t2
+0265 | 	end
+0266 | 	arg1.StartedAt = tick()
+0267 | 	if Info.ImmortalLength then
+0268 | 		local CharacterService2 = CharacterService
+0269 | 		CharacterService2:GetCharacterFromTag(arg1.Character:GetAttribute("Tag")).DataRegistry:Set("Immortal", tick() + Info.ImmortalLength)
+0270 | 	end
+0271 | end
+0272 | function t.WallHitConfirmed(arg1, arg2, arg3)
+0273 | 	--[[ line: 308 | upvalues: none]]
+0274 | 	if typeof(arg3) ~= "Vector3" then return false end
+0275 | 	local HumanoidRootPart = arg1.Character:FindFirstChild("HumanoidRootPart")
+0276 | 	local HeadPos = HumanoidRootPart and HumanoidRootPart:FindFirstChild("HeadPos")
+0277 | 	if not HeadPos then return false end
+0278 | 	local WorldPosition = HeadPos.WorldPosition
+0279 | 	local num = arg3 - WorldPosition
+0280 | 	local num2 = (arg2.Range or 6) + 3
+0281 | 	if num2 < num.Magnitude or num.Magnitude < 0.01 then return false end
+0282 | 	local raycastParams = RaycastParams.new()
+0283 | 	raycastParams.FilterType = Enum.RaycastFilterType.Include
+0284 | 	raycastParams.IgnoreWater = true
+0285 | 	raycastParams.FilterDescendantsInstances = { workspace.Map.Parts }
+0286 | 	raycastParams.CollisionGroup = "Raycast"
+0287 | 	local Raycast = workspace:Raycast(WorldPosition, num.Unit * num2, raycastParams)
+0288 | 	local flag
+0289 | 	if Raycast == nil then
+0290 | 		flag = false
+0291 | 	else
+0292 | 		flag = (Raycast.Position - arg3).Magnitude <= 2
+0293 | 	end
+0294 | 	return flag
+0295 | end
+0296 | function t.SelfDamageTest(arg1, arg2, arg3)
+0297 | 	--[[ line: 332 | upvalues: (ref) RunService, (ref) CharacterService]]
+0298 | 	if arg3 == nil or not (arg3[1] or arg3[3]) then
+0299 | 		if arg2.SelfDamage then
+0300 | 			if RunService:IsServer() then
+0301 | 				local CharacterService2 = CharacterService
+0302 | 				CharacterService2:GetCharacterFromTag(arg1.Character:GetAttribute("Tag")):Damage({
+0303 | 					Damage = math.floor(arg2.SelfDamage + 0.5),
+0304 | 					Actor = arg1.Character,
+0305 | 					Recipient = arg1.Character,
+
+==================================================
+MATCH #18
+PATH: ReplicatedStorage.Objects.Game.Tool.Tasks.Types.Grenade
+CLASS: ModuleScript
+SCORE: 10
+LINES: 96
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local ItemLinks = require(game:GetService("ReplicatedStorage").Shared.Misc.ItemLinks)
+0004 | local ReplicatedStorage = game:GetService("ReplicatedStorage")
+0005 | local ServerScriptService = game:GetService("ServerScriptService")
+0006 | local RunService = game:GetService("RunService")
+0007 | local Services = ReplicatedStorage:WaitForChild("Services")
+0008 | local Aim = require(ReplicatedStorage.Shared.Misc.Aim)
+0009 | local GrenadeService, ItemService, InventoryService, GameUIService, MissionService, RoundPlayerService = nil
+0010 | if RunService:IsClient() then
+0011 | 	require(Services:WaitForChild("Items"):WaitForChild("ClientItemService"))
+0012 | 	require(ReplicatedStorage.Client.Services.UserData.Inventory)
+0013 | 	GameUIService = require(Services.UI.GameUIService)
+0014 | else
+0015 | 	ItemService = require(ServerScriptService.Services.Items.ItemService)
+0016 | 	InventoryService = require(ServerScriptService.Services.UserData.InventoryService)
+0017 | 	GrenadeService = require(ServerScriptService.Services.Items.GrenadeService)
+0018 | 	MissionService = require(ServerScriptService.Services.UserData.MissionService)
+0019 | 	RoundPlayerService = require(ServerScriptService.Services.Logic.RoundPlayerService)
+0020 | end
+0021 | local t = {}
+0022 | t.__index = t
+0023 | t.NoServerUpdate = true
+0024 | function t.new(arg1)
+0025 | 	--[[ line: 36 | upvalues: (copy) t]]
+0026 | 	return (setmetatable(setmetatable({
+0027 | 		Module = arg1.Module,
+0028 | 		Info = arg1.Info,
+0029 | 		Character = arg1.Character,
+0030 | 		DataRegistry = arg1.DataRegistry
+0031 | 	}, t), t))
+0032 | end
+0033 | function t.Init(arg1, arg2)
+0034 | 	--[[ line: 47 | upvalues: none]]
+0035 | 	arg1.Info = arg2.Info
+0036 | end
+0037 | function t.ActivateClient(arg1, _, arg2)
+0038 | 	--[[ line: 53 | upvalues: (ref) Aim, (ref) GameUIService, (ref) ItemLinks]]
+0039 | 	local _2 = arg2.Info
+0040 | 	local LookVector = Aim.Pointer(arg1.Character).LookVector
+0041 | 	local lookVector = (arg1.Character.HumanoidRootPart.GrenadePos.WorldCFrame * CFrame.Angles(0, math.clamp(-math.asin(LookVector.Y) - 0.5235987755982988, -1.4207963267948966, 1.4207963267948966), 0)).lookVector
+0042 | 	GameUIService:GetHud().NoteUsed(ItemLinks.ItemOf(arg1.Module))
+0043 | 	return lookVector, {}, {}, {}
+0044 | end
+0045 | function t.UpdateClient(_, _2) end
+0046 | function t.UpdateServer(_, _2) end
+0047 | function t.ActivateServer(arg1, _, arg2, arg3)
+0048 | 	--[[ line: 78 | upvalues: (ref) ItemService, (ref) ItemLinks, (ref) InventoryService, (ref) MissionService, (ref) RoundPlayerService, (ref) GrenadeService]]
+0049 | 	local Info = arg2.Info
+0050 | 	if arg3 == nil or typeof(arg3) ~= "Vector3" then
+0051 | 		return
+0052 | 	else
+0053 | 		local ItemService2 = ItemService
+0054 | 		local ItemFromID = ItemService2:GetItemFromID(ItemLinks.ItemOf(arg1.Module))
+0055 | 		if ItemFromID then
+0056 | 			local Character = game.Players:GetPlayerFromCharacter(arg1.Character)
+0057 | 			local v1, v2
+0058 | 			if Character then
+0059 | 				v1, v2 = InventoryService.Owns(Character, ItemFromID:GetAttribute("ID"))
+0060 | 			else
+0061 | 				v1 = true
+0062 | 				v2 = nil
+0063 | 			end
+0064 | 			if v1 and v2 ~= 0 then
+0065 | 				local Character2 = game.Players:GetPlayerFromCharacter(arg1.Character)
+0066 | 				if Character2 and workspace:GetAttribute("RewardsMult") > 0 then
+0067 | 					InventoryService.Remove(Character2, ItemFromID:GetAttribute("ID"), 1)
+0068 | 				end
+0069 | 				MissionService.Report(Character2, "ConsumablesUsed", 1, ItemFromID.Name)
+0070 | 				local Name = nil
+0071 | 				for _2, v3 in arg1.DataRegistry:Get("ToolSkins") do
+0072 | 					local ItemFromID2 = ItemService:GetItemFromID(v3)
+0073 | 					if ItemFromID2 and (ItemFromID2:FindFirstChild("Original") and ItemFromID2.Original.Value.Name == Info.Type) then
+0074 | 						Name = ItemFromID2.Name
+0075 | 					end
+0076 | 				end
+0077 | 				local RoundPlayerService2 = RoundPlayerService
+0078 | 				local Name2 = RoundPlayerService2:GetPlayerFromName(arg1.Character.Name)
+0079 | 				if Name2 then
+0080 | 					Name2:AddItemExperience(ItemFromID:GetAttribute("ID"), "Used")
+0081 | 				end
+0082 | 				local GrenadeService2 = GrenadeService
+0083 | 				GrenadeService2:Create(Info.Type, Name, arg1.Character, arg3, Info)
+0084 | 			end
+0085 | 		else
+0086 | 			return
+0087 | 		end
+0088 | 	end
+0089 | end
+0090 | function t.GetClientData(_, _2, arg1)
+0091 | 	--[[ line: 123 | upvalues: none]]
+0092 | 	local _3 = arg1.Info
+0093 | 	return {}
+0094 | end
+0095 | function t.SetEquipInfo(_, _2) end
+0096 | return t
+
+==================================================
+MATCH #19
+PATH: ReplicatedStorage.Objects.Game.Tool.Tasks.Types.Drink
+CLASS: ModuleScript
+SCORE: 10
+LINES: 137
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local ItemLinks = require(game:GetService("ReplicatedStorage").Shared.Misc.ItemLinks)
+0004 | local ReplicatedStorage = game:GetService("ReplicatedStorage")
+0005 | local ServerScriptService = game:GetService("ServerScriptService")
+0006 | local RunService = game:GetService("RunService")
+0007 | local Services = ReplicatedStorage:WaitForChild("Services")
+0008 | local CharacterTask = ReplicatedStorage.Remotes.Character.CharacterTask
+0009 | local ItemService, InventoryService, GameUIService, MissionService, RoundPlayerService = nil
+0010 | if RunService:IsClient() then
+0011 | 	require(Services:WaitForChild("Items"):WaitForChild("ClientItemService"))
+0012 | 	require(ReplicatedStorage.Client.Services.UserData.Inventory)
+0013 | 	GameUIService = require(Services.UI.GameUIService)
+0014 | else
+0015 | 	ItemService = require(ServerScriptService.Services.Items.ItemService)
+0016 | 	InventoryService = require(ServerScriptService.Services.UserData.InventoryService)
+0017 | 	MissionService = require(ServerScriptService.Services.UserData.MissionService)
+0018 | 	RoundPlayerService = require(ServerScriptService.Services.Logic.RoundPlayerService)
+0019 | end
+0020 | local t = {}
+0021 | t.__index = t
+0022 | t.NoServerUpdate = true
+0023 | function t.new(arg1)
+0024 | 	--[[ line: 35 | upvalues: (copy) t]]
+0025 | 	return (setmetatable(setmetatable({
+0026 | 		Module = arg1.Module,
+0027 | 		Info = arg1.Info,
+0028 | 		ToolInfo = arg1.Info,
+0029 | 		Character = arg1.Character,
+0030 | 		DataRegistry = arg1.DataRegistry
+0031 | 	}, t), t))
+0032 | end
+0033 | function t.Init(arg1, arg2)
+0034 | 	--[[ line: 48 | upvalues: none]]
+0035 | 	arg1.Info = arg2.Info
+0036 | end
+0037 | function t.ActivateClient(arg1, _, arg2)
+0038 | 	--[[ line: 54 | upvalues: (ref) GameUIService, (ref) ItemLinks]]
+0039 | 	local _2 = arg2.Info
+0040 | 	GameUIService:GetHud().NoteUsed(ItemLinks.ItemOf(arg1.Module))
+0041 | 	return {}, {}, {}, {}
+0042 | end
+0043 | function t.UpdateClient(_, _2) end
+0044 | function t.UpdateServer(_, _2) end
+0045 | function t.FinishInfo(arg1)
+0046 | 	--[[ line: 80 | upvalues: none]]
+0047 | 	for _, v1 in arg1.ToolInfo and arg1.ToolInfo.Tasks or {} do
+0048 | 		for _2, v2 in v1.AutomaticFunctions or {} do
+0049 | 			for _3, v3 in v2.Methods or {} do
+0050 | 				if v3.ActivationType == "End" and (v3.MethodReferencing == arg1.MethodName and (v3.Info and v3.Info.SpeedBoost)) then
+0051 | 					return v3.Info
+0052 | 				end
+0053 | 			end
+0054 | 		end
+0055 | 	end
+0056 | 	return nil
+0057 | end
+0058 | function t.ActivateServer(arg1, arg2, arg3, _)
+0059 | 	--[[ line: 93 | upvalues: none]]
+0060 | 	if arg2 == "Start" then
+0061 | 		local FinishInfo = arg1:FinishInfo()
+0062 | 		if FinishInfo then
+0063 | 			local t2 = {}
+0064 | 			arg1.PendingDrink = t2
+0065 | 			task.delay((arg3.Info.Cooldown or 0) + 0.5, function()
+0066 | 				--[[ line: 99 | upvalues: (copy) arg1, (copy) t2, (copy) FinishInfo]]
+0067 | 				if arg1.PendingDrink == t2 then
+0068 | 					arg1.PendingDrink = nil
+0069 | 					local Humanoid = arg1.Character and (arg1.Character.Parent and arg1.Character:FindFirstChildOfClass("Humanoid"))
+0070 | 					if Humanoid and not (Humanoid.Health <= 0) then
+0071 | 						arg1.AppliedEarlyAt = os.clock()
+0072 | 						arg1:ApplyDrink(FinishInfo)
+0073 | 					end
+0074 | 				else
+0075 | 					return
+0076 | 				end
+0077 | 			end)
+0078 | 		end
+0079 | 	else
+0080 | 		if arg2 == "End" then
+0081 | 			if not arg1.PendingDrink then
+0082 | 				if not (os.clock() - (arg1.AppliedEarlyAt or -1 / 0) <= 3) then
+0083 | 					arg1:ApplyDrink(arg3.Info)
+0084 | 				end
+0085 | 				return
+0086 | 			end
+0087 | 			arg1.PendingDrink = nil
+0088 | 		end
+0089 | 		arg1:ApplyDrink(arg3.Info)
+0090 | 	end
+0091 | end
+0092 | function t.ApplyDrink(arg1, arg2)
+0093 | 	--[[ line: 124 | upvalues: (ref) ItemService, (ref) ItemLinks, (ref) InventoryService, (ref) MissionService, (ref) CharacterTask, (ref) ReplicatedStorage, (ref) RoundPlayerService]]
+0094 | 	local ItemService2 = ItemService
+0095 | 	local ItemFromID = ItemService2:GetItemFromID(ItemLinks.ItemOf(arg1.Module))
+0096 | 	if ItemFromID then
+0097 | 		local Character = game.Players:GetPlayerFromCharacter(arg1.Character)
+0098 | 		local v1, v2
+0099 | 		if Character then
+0100 | 			v1, v2 = InventoryService.Owns(Character, ItemFromID:GetAttribute("ID"))
+0101 | 		else
+0102 | 			v1 = true
+0103 | 			v2 = nil
+0104 | 		end
+0105 | 		if v1 and v2 ~= 0 then
+0106 | 			if arg2.SpeedBoost then
+0107 | 				local Character2 = game.Players:GetPlayerFromCharacter(arg1.Character)
+0108 | 				if Character2 then
+0109 | 					MissionService.Report(Character2, "ConsumablesUsed", 1, ItemFromID.Name)
+0110 | 					local Duration = arg2.Duration or arg2.Length
+0111 | 					local CharacterTask2 = CharacterTask
+0112 | 					CharacterTask2:FireClient(Character2, arg1.Character:GetAttribute("Tag"), "Movement", {
+0113 | 						SpeedChange = { Type = "Cola", Value = arg2.SpeedBoost, Length = Duration }
+0114 | 					})
+0115 | 					ReplicatedStorage.Remotes.UI.SharedUISetType:FireClient(Character2, "Vignette", Color3.new(0.3, 0.6, 1), Duration, true)
+0116 | 					if workspace:GetAttribute("RewardsMult") > 0 then
+0117 | 						InventoryService.Remove(Character2, ItemFromID:GetAttribute("ID"), 1)
+0118 | 					end
+0119 | 					local RoundPlayerService2 = RoundPlayerService
+0120 | 					local Name = RoundPlayerService2:GetPlayerFromName(arg1.Character.Name)
+0121 | 					if Name then
+0122 | 						Name:AddItemExperience(ItemFromID:GetAttribute("ID"), "Used")
+0123 | 					end
+0124 | 				end
+0125 | 			end
+0126 | 		end
+0127 | 	else
+0128 | 		return
+0129 | 	end
+0130 | end
+0131 | function t.GetClientData(_, _2, arg1)
+0132 | 	--[[ line: 158 | upvalues: none]]
+0133 | 	local _3 = arg1.Info
+0134 | 	return {}
+0135 | end
+0136 | function t.SetEquipInfo(_, _2) end
+0137 | return t
+
+==================================================
+MATCH #20
+PATH: ReplicatedStorage.Objects.Game.Tool.Tasks.Types.Revive
+CLASS: ModuleScript
+SCORE: 10
+LINES: 168
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local ItemLinks = require(game:GetService("ReplicatedStorage").Shared.Misc.ItemLinks)
+0004 | local ReplicatedStorage = game:GetService("ReplicatedStorage")
+0005 | local ServerScriptService = game:GetService("ServerScriptService")
+0006 | game:GetService("RunService")
+0007 | local Services = ReplicatedStorage:WaitForChild("Services")
+0008 | local _ = ReplicatedStorage.Remotes.Character.CharacterTask
+0009 | local RunService = game:GetService("RunService")
+0010 | local Players = game:GetService("Players")
+0011 | local CharacterService = require(ReplicatedStorage.Services.Asset.CharacterService)
+0012 | local _2 = workspace.CurrentCamera
+0013 | local Aim = require(ReplicatedStorage.Shared.Misc.Aim)
+0014 | local _3 = Players.LocalPlayer
+0015 | local ItemService, InventoryService, MissionService, RoundPlayerService = nil
+0016 | if RunService:IsClient() then
+0017 | 	require(Services:WaitForChild("Items"):WaitForChild("ClientItemService"))
+0018 | 	require(ReplicatedStorage.Client.Services.UserData.Inventory)
+0019 | 	require(Services.UI.GameUIService)
+0020 | else
+0021 | 	ItemService = require(ServerScriptService.Services.Items.ItemService)
+0022 | 	InventoryService = require(ServerScriptService.Services.UserData.InventoryService)
+0023 | 	local _4 = ServerScriptService.Services.Asset.CharacterService
+0024 | 	MissionService = require(ServerScriptService.Services.UserData.MissionService)
+0025 | 	RoundPlayerService = require(ServerScriptService.Services.Logic.RoundPlayerService)
+0026 | end
+0027 | local t = {}
+0028 | t.__index = t
+0029 | t.NoServerUpdate = true
+0030 | function t.new(arg1)
+0031 | 	--[[ line: 43 | upvalues: (copy) t]]
+0032 | 	return (setmetatable(setmetatable({
+0033 | 		Module = arg1.Module,
+0034 | 		Info = arg1.Info,
+0035 | 		Character = arg1.Character,
+0036 | 		DataRegistry = arg1.DataRegistry
+0037 | 	}, t), t))
+0038 | end
+0039 | function t.Init(arg1, arg2)
+0040 | 	--[[ line: 54 | upvalues: none]]
+0041 | 	arg1.Info = arg2.Info
+0042 | end
+0043 | function GetTarget(arg1)
+0044 | 	--[[ line: 60 | upvalues: (ref) Aim, (ref) CharacterService]]
+0045 | 	local Character = Aim.Pointer(arg1.Character)
+0046 | 	local num = Character.Position + Character.LookVector * 4
+0047 | 	local v1, v2, RigModel = nil
+0048 | 	for _4, Character2 in CharacterService:GetCharacters() do
+0049 | 		local Model = Character2.Model
+0050 | 		local PrimaryPart = Model and Model.PrimaryPart
+0051 | 		if PrimaryPart and (Model:GetAttribute("Team") == arg1.Character:GetAttribute("Team") and (Character2 ~= arg1.Character and (Character2.DataRegistry:Get("Downed") and (not Character2.DataRegistry:Get("Ragdolling") and (Character2.DataRegistry:Get("Carried") or 0) == 0)))) then
+0052 | 			local ReviveQueue = Character2.DataRegistry:Get("ReviveQueue") or {}
+0053 | 			local Magnitude = (PrimaryPart.Position - num).Magnitude
+0054 | 			if (not ReviveQueue[1] or ReviveQueue[1] == arg1.Character:GetAttribute("Tag")) and (Magnitude <= 7 and (v1 == nil or Magnitude < v2)) then
+0055 | 				if Character2.Rig then
+0056 | 					RigModel = Character2.Rig:GetRigModel()
+0057 | 					v2 = Magnitude
+0058 | 					v1 = Model
+0059 | 				else
+0060 | 					RigModel = nil
+0061 | 					v2 = Magnitude
+0062 | 					v1 = Model
+0063 | 				end
+0064 | 			end
+0065 | 		end
+0066 | 	end
+0067 | 	return v1, RigModel
+0068 | end
+0069 | function GetHighlight()
+0070 | 	--[[ line: 85 | upvalues: (ref) CharacterService]]
+0071 | 	local Highlight, Tool = nil
+0072 | 	local LocalCharacter = CharacterService:GetLocalCharacter()
+0073 | 	if LocalCharacter then
+0074 | 		local RigModel = LocalCharacter.Rig:GetRigModel()
+0075 | 		if RigModel and RigModel:FindFirstChild("Tool") then
+0076 | 			Tool = RigModel.Tool
+0077 | 		end
+0078 | 		if Tool then
+0079 | 			Highlight = Tool:FindFirstChild("Highlight")
+0080 | 		end
+0081 | 		return Highlight
+0082 | 	end
+0083 | end
+0084 | function t.ActivateClient(arg1, _4, arg2)
+0085 | 	--[[ line: 103 | upvalues: none]]
+0086 | 	local _5 = arg2.Info
+0087 | 	local t2 = {}
+0088 | 	local t3 = {}
+0089 | 	local t4 = {}
+0090 | 	if GetHighlight() then
+0091 | 		local Tag
+0092 | 		if arg1.ReviveTarget then
+0093 | 			Tag = arg1.ReviveTarget:GetAttribute("Tag")
+0094 | 		else
+0095 | 			Tag = nil
+0096 | 		end
+0097 | 		return Tag, t2, t3, t4
+0098 | 	end
+0099 | end
+0100 | function t.UpdateClient(arg1, _4)
+0101 | 	--[[ line: 120 | upvalues: none]]
+0102 | 	local Highlight = GetHighlight()
+0103 | 	if Highlight then
+0104 | 		if tick() - (arg1.LastUpdated or 0) >= 0.1 then
+0105 | 			arg1.LastUpdated = tick()
+0106 | 			local Target, v1 = GetTarget(arg1)
+0107 | 			arg1.ReviveTarget = Target
+0108 | 			arg1.ReviveVisual = v1
+0109 | 		end
+0110 | 		if arg1.ReviveTarget then
+0111 | 			Highlight.Enabled = true
+0112 | 			Highlight.Adornee = arg1.ReviveVisual
+0113 | 		else
+0114 | 			Highlight.Enabled = false
+0115 | 			Highlight.Adornee = nil
+0116 | 		end
+0117 | 	else
+0118 | 		return
+0119 | 	end
+0120 | end
+0121 | function t.UpdateServer(_4, _5) end
+0122 | function t.ActivateServer(arg1, _4, arg2, arg3)
+0123 | 	--[[ line: 149 | upvalues: (ref) ItemService, (ref) ItemLinks, (ref) InventoryService, (ref) CharacterService, (ref) MissionService, (ref) RoundPlayerService]]
+0124 | 	local _5 = arg2.Info
+0125 | 	local ItemService2 = ItemService
+0126 | 	local ItemFromID = ItemService2:GetItemFromID(ItemLinks.ItemOf(arg1.Module))
+0127 | 	if not ItemFromID then return end
+0128 | 	local Character = game.Players:GetPlayerFromCharacter(arg1.Character)
+0129 | 	local v1, v2
+0130 | 	if Character then
+0131 | 		v1, v2 = InventoryService.Owns(Character, ItemFromID:GetAttribute("ID"))
+0132 | 	else
+0133 | 		v1 = true
+0134 | 		v2 = nil
+0135 | 	end
+0136 | 	if not v1 or v2 == 0 then return end
+0137 | 	local v3 = nil
+0138 | 	for _6, Character2 in CharacterService:GetCharacters() do
+0139 | 		local Model = Character2.Model
+0140 | 		if Model:GetAttribute("Tag") == arg3 and (Character2.DataRegistry:Get("Downed") and ((Character2.DataRegistry:Get("Carried") or 0) == 0 and (Model:FindFirstChild("Humanoid") and Model.Humanoid.Health <= 0))) then
+0141 | 			v3 = Character2
+0142 | 			break
+0143 | 		end
+0144 | 	end
+0145 | 	if v3 then
+0146 | 		local Model = game.Players:GetPlayerFromCharacter(v3.Model)
+0147 | 		if Model ~= nil and (Character ~= nil and Model == Character) then
+0148 | 			return
+0149 | 		end
+0150 | 		if Character and workspace:GetAttribute("RewardsMult") > 0 then
+0151 | 			InventoryService.Remove(Character, ItemFromID:GetAttribute("ID"), 1)
+0152 | 		end
+0153 | 		v3:Revive(Character)
+0154 | 		MissionService.Report(Character, "ConsumablesUsed", 1, ItemFromID.Name)
+0155 | 		local RoundPlayerService2 = RoundPlayerService
+0156 | 		local Name = RoundPlayerService2:GetPlayerFromName(arg1.Character.Name)
+0157 | 		if Name then
+0158 | 			Name:AddItemExperience(ItemFromID:GetAttribute("ID"), "Used")
+0159 | 		end
+0160 | 	end
+0161 | end
+0162 | function t.GetClientData(_4, _5, arg1)
+0163 | 	--[[ line: 199 | upvalues: none]]
+0164 | 	local _6 = arg1.Info
+0165 | 	return {}
+0166 | end
+0167 | function t.SetEquipInfo(_4, _5) end
+0168 | return t
+
+==================================================
+MATCH #21
+PATH: ReplicatedStorage.Objects.Game.ToolProfile
+CLASS: ModuleScript
+SCORE: 6
+LINES: 664
+MODE: RELEVANT EXCERPTS
+==================================================
+
+----- LINES 509-606 -----
+0509 | 						if v3.Module:GetAttribute("ID") == v2 then
+0510 | 							flag2 = true
+0511 | 							break
+0512 | 						end
+0513 | 					end
+0514 | 					if not flag2 then
+0515 | 						arg1:AddTool(toolIDToModule(v2))
+0516 | 					end
+0517 | 				end
+0518 | 				if GameUIService and arg1.Parent.Local then
+0519 | 					GameUIService:GetHud().SetTools(arg1.Tools)
+0520 | 					local GameUIService2 = GameUIService
+0521 | 					GameUIService2:SetType("MobileButtons", "OwnedItems", arg1.Tools)
+0522 | 				end
+0523 | 				if arg1.EquipWhenInitializedFlag then
+0524 | 					task.spawn(function()
+0525 | 						--[[ line: 540 | upvalues: (copy) arg1]]
+0526 | 						local arg3 = arg1
+0527 | 						arg3:Equip(arg1.EquipWhenInitializedFlag)
+0528 | 						arg1.EquipWhenInitializedFlag = nil
+0529 | 					end)
+0530 | 				end
+0531 | 				task.spawn(function()
+0532 | 					--[[ line: 546 | upvalues: (copy) arg1]]
+0533 | 					arg1:ApplyForcedTool()
+0534 | 				end)
+0535 | 				return
+0536 | 			end
+0537 | 		end
+0538 | 	else
+0539 | 		if arg2 == "DeployableLimit" then
+0540 | 			if GameUIService and arg1.Parent.Local then
+0541 | 				GameUIService:GetHud().SetDeployableLimit(arg1.DataRegistry:Get("DeployableLimit"))
+0542 | 			end
+0543 | 			return
+0544 | 		end
+0545 | 		if arg2 == "Cosmetics" then
+0546 | 			if arg1.ViewmodelVisuals then
+0547 | 				arg1.ViewmodelVisuals:UpdateCosmetic()
+0548 | 			end
+0549 | 			return
+0550 | 		end
+0551 | 		if arg2 == "State" then
+0552 | 			local State = arg1.StateInfo:GetState(arg1.DataRegistry:Get("State"))
+0553 | 			arg1.CurrentStateInfo = State
+0554 | 			if State and State.CanUseTools == false then
+0555 | 				task.spawn(function()
+0556 | 					--[[ line: 561 | upvalues: (copy) arg1]]
+0557 | 					arg1:Equip(1)
+0558 | 				end)
+0559 | 				if GameUIService and arg1.Parent.Local then
+0560 | 					GameUIService:SetType("MobileButtons", "ToolsVisible", false)
+0561 | 				end
+0562 | 				return
+0563 | 			end
+0564 | 			if GameUIService and arg1.Parent.Local then
+0565 | 				GameUIService:SetType("MobileButtons", "ToolsVisible", true)
+0566 | 			end
+0567 | 			if arg1.ForcedPrevious ~= nil then
+0568 | 				task.spawn(function()
+0569 | 					--[[ line: 574 | upvalues: (copy) arg1]]
+0570 | 					arg1:ApplyForcedTool()
+0571 | 				end)
+0572 | 			end
+0573 | 		end
+0574 | 		return
+0575 | 	end
+0576 | end
+0577 | function t.Update(arg1, arg2)
+0578 | 	--[[ line: 582 | upvalues: (ref) IsServer]]
+0579 | 	if arg1.CharacterVisuals then
+0580 | 		arg1.CharacterVisuals:Update(arg2)
+0581 | 	end
+0582 | 	if arg1.ViewmodelVisuals then
+0583 | 		arg1.ViewmodelVisuals:Update(arg2)
+0584 | 	end
+0585 | 	if arg1.Parent.Local or IsServer then
+0586 | 		for v2, v3 in arg1.Tools do
+0587 | 			v3:Update(arg2, arg1.Equipped == v2)
+0588 | 		end
+0589 | 		for v2, v3 in arg1.KeysActive do
+0590 | 			if v3 then
+0591 | 				arg1:KeyPhraseUsed({ Key = v2, Keybind = v2, Down = true })
+0592 | 			end
+0593 | 		end
+0594 | 	end
+0595 | end
+0596 | function t.UpdateResources(arg1)
+0597 | 	--[[ line: 601 | upvalues: (ref) GameUIService]]
+0598 | 	if GameUIService and arg1.Parent.Local then
+0599 | 		local CurrentTool = arg1:GetCurrentTool()
+0600 | 		if CurrentTool then
+0601 | 			local t2 = {}
+0602 | 			for _, v2 in CurrentTool.Tasks.Tasks do
+0603 | 				local Resource = v2.Resource.Resource
+0604 | 				if Resource.ResourceInfo.Type ~= "None" then
+0605 | 					local flag = (Resource.ResourceInfo.Reserve or 0) > 0
+0606 | 					local t3 = { Ammo = Resource.Ammo, Reserve = 0 }
+
+==================================================
+MATCH #22
+PATH: ReplicatedStorage.Objects.Game.ToolProfile.ViewmodelVisuals
+CLASS: ModuleScript
+SCORE: 10
+LINES: 248
+MODE: RELEVANT EXCERPTS
+==================================================
+
+----- LINES 111-206 -----
+0111 | 	end
+0112 | 	Clone.Tool.Parent = arg1.Viewmodel
+0113 | 	arg1.Viewmodel.Parent = workspace.CurrentCamera
+0114 | 	arg1.Tasks = {}
+0115 | 	if arg1.ViewmodelModule:IsA("Folder") then
+0116 | 		local _ = arg1.BaseViewmodelModule
+0117 | 	end
+0118 | 	local VisualModuleInfo = arg1:GetVisualModuleInfo()
+0119 | 	arg1.VisualModuleInfo = VisualModuleInfo
+0120 | 	local Rig = arg1.Parent.Parent.Rig:GetRig()
+0121 | 	for _, v3 in VisualModuleInfo.Available do
+0122 | 		if script.Types:FindFirstChild(v3.Type) then
+0123 | 			local result = require(script.Types:FindFirstChild(v3.Type)).new(arg1)
+0124 | 			result:Init(Rig)
+0125 | 			arg1.Tasks[v3.Name] = result
+0126 | 		end
+0127 | 	end
+0128 | 	arg1.DataRegistry:Set("ToolViewbob", (arg1.Tool.Info.Adjustments or {}).ToolViewbob)
+0129 | end
+0130 | function t.UpdateCosmetic(arg1)
+0131 | 	--[[ line: 156 | upvalues: none]]
+0132 | 	if arg1.Tool then
+0133 | 		arg1:SetTool(arg1.Tool)
+0134 | 	end
+0135 | end
+0136 | function t.GetViewmodelInfoFromTool(arg1, arg2)
+0137 | 	--[[ line: 163 | upvalues: (ref) ClientItemService]]
+0138 | 	local ToolSkins = arg1.Parent.DataRegistry:Get("ToolSkins")
+0139 | 	if ToolSkins then
+0140 | 		for _, ToolSkin in ipairs(ToolSkins) do
+0141 | 			local ItemFromID = ClientItemService:GetItemFromID(ToolSkin)
+0142 | 			if ItemFromID and (ItemFromID:FindFirstChild("Original") and ItemFromID.Original.Value.Name == arg2.Name) then
+0143 | 				local Name = arg2.Variants:FindFirstChild(ItemFromID.Name)
+0144 | 				if Name then
+0145 | 					local Viewmodel
+0146 | 					if Name.Character:IsA("ModuleScript") then
+0147 | 						Viewmodel = require(Name.Viewmodel)
+0148 | 					else
+0149 | 						Viewmodel = require(arg2.Variants.Default.Character)
+0150 | 					end
+0151 | 					return Name.Viewmodel, Viewmodel
+0152 | 				end
+0153 | 			end
+0154 | 		end
+0155 | 	end
+0156 | 	return arg1:GetBaseViewmodelInfoFromTool(arg2)
+0157 | end
+0158 | function t.GetBaseViewmodelInfoFromTool(_, arg1)
+0159 | 	--[[ line: 186 | upvalues: none]]
+0160 | 	return arg1.Variants.Default.Viewmodel, require(arg1.Variants.Default.Viewmodel)
+0161 | end
+0162 | function t.Update(arg1, arg2)
+0163 | 	--[[ line: 190 | upvalues: (ref) CameraService]]
+0164 | 	if arg1.Viewmodel then
+0165 | 		if arg1.Viewmodel.Parent then
+0166 | 			arg1:Task("Update", nil, arg2)
+0167 | 			if arg1.Hidden then
+0168 | 				arg1:Reset(arg2)
+0169 | 				return
+0170 | 			else
+0171 | 				local DeviationCFrame, v1, cFrame = arg1.ViewmodelDeviation:GetDeviationCFrame(arg2)
+0172 | 				if DeviationCFrame and (cFrame and v1) then
+0173 | 					local num = v1 * workspace.CurrentCamera.CFrame * (arg1.Offset or CFrame.new()) * DeviationCFrame
+0174 | 					if arg1.ViewmodelDeviation.IsFinite(num) then
+0175 | 						arg1.Viewmodel.PrimaryPart.CFrame = num
+0176 | 					end
+0177 | 					local CameraService2 = CameraService
+0178 | 					local str = "Viewmodel"
+0179 | 					if not arg1.ViewmodelDeviation.IsFinite(cFrame) then
+0180 | 						cFrame = CFrame.new()
+0181 | 					end
+0182 | 					CameraService2:SetCameraOffset(str, cFrame)
+0183 | 					arg1.DataRegistry:Set("LastCFrame", workspace.CurrentCamera.CFrame)
+0184 | 				end
+0185 | 			end
+0186 | 		else
+0187 | 			return
+0188 | 		end
+0189 | 	else
+0190 | 		arg1:Reset(arg2)
+0191 | 		return
+0192 | 	end
+0193 | end
+0194 | function t.Reset(_, arg1)
+0195 | 	--[[ line: 218 | upvalues: (ref) CameraService]]
+0196 | 	local CameraService2 = CameraService
+0197 | 	CameraService2:SetCameraOffset("Viewmodel", CFrame.new())
+0198 | 	local CameraService3 = CameraService
+0199 | 	CameraService3:AdjustFOV("Sprint", lerp(CameraService:GetAdjustedFOV("Sprint"), 1, (math.min(arg1 * 6, 1))))
+0200 | end
+0201 | function t.GetVisualModuleInfo(arg1)
+0202 | 	--[[ line: 223 | upvalues: none]]
+0203 | 	local ViewmodelModule = arg1.ViewmodelModule
+0204 | 	local Module = ViewmodelModule and not ViewmodelModule:IsA("Folder") and ViewmodelModule or arg1.BaseViewmodelModule
+0205 | 	return require(Module)
+0206 | end
+
+==================================================
+MATCH #23
+PATH: ReplicatedStorage.Objects.Game.ToolProfile.CharacterVisuals
+CLASS: ModuleScript
+SCORE: 10
+LINES: 253
+MODE: RELEVANT EXCERPTS
+==================================================
+
+----- LINES 137-232 -----
+0137 | 			return
+0138 | 		end
+0139 | 	else
+0140 | 		return
+0141 | 	end
+0142 | end
+0143 | function t.FillMissingSounds(_, arg1, arg2)
+0144 | 	--[[ line: 172 | upvalues: none]]
+0145 | 	local Tool = arg2:FindFirstChild("Tool")
+0146 | 	local Handle = Tool and Tool:FindFirstChild("Handle")
+0147 | 	local Handle2 = arg1:FindFirstChild("Handle") or (arg1.PrimaryPart or arg1:FindFirstChildWhichIsA("BasePart"))
+0148 | 	if Handle and Handle2 then
+0149 | 		local t2 = {}
+0150 | 		for _2, Descendant in arg1:GetDescendants() do
+0151 | 			if Descendant:IsA("Sound") then
+0152 | 				t2[Descendant.Name] = true
+0153 | 			end
+0154 | 		end
+0155 | 		for _2, Child in Handle:GetChildren() do
+0156 | 			if Child:IsA("Sound") and not t2[Child.Name] then
+0157 | 				Child:Clone().Parent = Handle2
+0158 | 			end
+0159 | 		end
+0160 | 	end
+0161 | end
+0162 | function t.GetCharacterInfoFromTool(arg1, arg2)
+0163 | 	--[[ line: 193 | upvalues: (ref) ClientItemService]]
+0164 | 	local ToolSkins = arg1.DataRegistry:Get("ToolSkins")
+0165 | 	if ToolSkins then
+0166 | 		for _, v1 in ToolSkins do
+0167 | 			local ItemFromID = ClientItemService:GetItemFromID(v1)
+0168 | 			if ItemFromID and (ItemFromID:FindFirstChild("Original") and ItemFromID.Original.Value.Name == arg2.Name) then
+0169 | 				local Name = arg2.Variants:FindFirstChild(ItemFromID.Name)
+0170 | 				if Name then
+0171 | 					local Character
+0172 | 					if Name.Character:IsA("ModuleScript") then
+0173 | 						Character = require(Name.Character)
+0174 | 					else
+0175 | 						Character = require(arg2.Variants.Default.Character)
+0176 | 					end
+0177 | 					return Name.Character, Character
+0178 | 				end
+0179 | 			end
+0180 | 		end
+0181 | 	end
+0182 | 	return arg1:GetBaseCharacterInfoFromTool(arg2)
+0183 | end
+0184 | function t.GetBaseCharacterInfoFromTool(_, arg1)
+0185 | 	--[[ line: 217 | upvalues: none]]
+0186 | 	return arg1.Variants.Default.Character, require(arg1.Variants.Default.Character)
+0187 | end
+0188 | function t.UpdatePOV(arg1)
+0189 | 	--[[ line: 221 | upvalues: none]]
+0190 | 	if arg1.Parent.ViewmodelVisuals then
+0191 | 		local flag = not arg1.Parent.ViewmodelVisuals.Hidden
+0192 | 		if flag ~= arg1.FirstPerson then
+0193 | 			arg1.FirstPerson = flag
+0194 | 			if arg1.FirstPerson ~= true then
+0195 | 				arg1:Task("ThirdPersonEnabled")
+0196 | 				return
+0197 | 			end
+0198 | 			arg1:Task("FirstPersonEnabled")
+0199 | 		end
+0200 | 	end
+0201 | end
+0202 | function t.Update(arg1, _)
+0203 | 	--[[ line: 240 | upvalues: none]]
+0204 | 	arg1:UpdatePOV()
+0205 | 	arg1:Task("Update")
+0206 | end
+0207 | function t.GetVisualModuleInfo(arg1)
+0208 | 	--[[ line: 245 | upvalues: none]]
+0209 | 	local CharacterModule = arg1.CharacterModule
+0210 | 	if CharacterModule then
+0211 | 		if CharacterModule:IsA("Folder") then
+0212 | 			CharacterModule = arg1.BaseCharacterModule
+0213 | 		end
+0214 | 		return require(CharacterModule)
+0215 | 	end
+0216 | end
+0217 | function t.Task(arg1, arg2, arg3)
+0218 | 	--[[ line: 256 | upvalues: none]]
+0219 | 	local VisualModuleInfo = arg1.VisualModuleInfo
+0220 | 	if VisualModuleInfo then
+0221 | 		if VisualModuleInfo.Tasks[arg2] then
+0222 | 			local now = nil
+0223 | 			if arg2 ~= "Update" then
+0224 | 				now = tick()
+0225 | 				arg1.LastTask = now
+0226 | 			end
+0227 | 			task.spawn(function()
+0228 | 				--[[ line: 269 | upvalues: (ref) VisualModuleInfo, (copy) arg2, (copy) arg1, (ref) now, (copy) arg3]]
+0229 | 				for _, value in ipairs(VisualModuleInfo.Tasks[arg2]) do
+0230 | 					if arg2 == "Update" or arg1.LastTask == now then
+0231 | 						if typeof(value) == "number" then
+0232 | 							task.wait(value)
+
+==================================================
+MATCH #24
+PATH: ReplicatedStorage.Objects.Game.Tasks.Client.IdleSound
+CLASS: ModuleScript
+SCORE: 10
+LINES: 116
+MODE: FULL SOURCE
+==================================================
+0001 | -- Decompiled with Opiumware
+0002 | 
+0003 | local ReplicatedStorage = game:GetService("ReplicatedStorage")
+0004 | ReplicatedStorage:WaitForChild("Shared")
+0005 | local Services = ReplicatedStorage:WaitForChild("Services")
+0006 | local Settings = require(ReplicatedStorage.Client:WaitForChild("Services"):WaitForChild("UserData"):WaitForChild("Settings"))
+0007 | local NPCs = ReplicatedStorage:WaitForChild("NPCs")
+0008 | local ServerStateRegistryService = require(Services.Data.ServerStateRegistryService)
+0009 | local CharacterService = require(Services.Asset.CharacterService)
+0010 | local ClientItemService = require(Services.Items.ClientItemService)
+0011 | local t = {}
+0012 | local function resolveIdleSoundId(arg1)
+0013 | 	--[[ line: 20 | upvalues: none]]
+0014 | 	if type(arg1) == "table" then
+0015 | 		if #arg1 == 0 then return nil end
+0016 | 		arg1 = arg1[math.random(1, #arg1)]
+0017 | 	end
+0018 | 	local num = tonumber(arg1)
+0019 | 	if num == nil or num <= 1 then return nil end
+0020 | 	return "rbxassetid://" .. string.format("%d", num)
+0021 | end
+0022 | function CreateIdleSound(arg1, arg2, _)
+0023 | 	--[[ line: 34 | upvalues: (ref) NPCs, (ref) ServerStateRegistryService, (ref) resolveIdleSoundId]]
+0024 | 	local Child = NPCs:FindFirstChild(arg2)
+0025 | 	local Sounds = Child and Child:FindFirstChild("Sounds")
+0026 | 	local Idle = Sounds and Sounds:FindFirstChild("Idle")
+0027 | 	if Idle ~= nil and Idle:IsA("Sound") then
+0028 | 		arg1.IdleSound = Idle:Clone()
+0029 | 		if arg1.IdleSound.SoundId == "" then
+0030 | 			if arg1.Voicelines == nil then
+0031 | 				local Voicelines = Sounds:FindFirstChild("Voicelines")
+0032 | 				local v1, v2
+0033 | 				if Voicelines and Voicelines:IsA("ModuleScript") then
+0034 | 					v1, v2 = pcall(require, Voicelines)
+0035 | 				else
+0036 | 					v1 = false
+0037 | 					v2 = nil
+0038 | 				end
+0039 | 				if not v1 or type(v2) ~= "table" then
+0040 | 					v2 = false
+0041 | 				end
+0042 | 				arg1.Voicelines = v2
+0043 | 			end
+0044 | 			local Idle2
+0045 | 			if arg1.Voicelines then
+0046 | 				Idle2 = arg1.Voicelines.Idle
+0047 | 			else
+0048 | 				Idle2 = nil
+0049 | 			end
+0050 | 			if Idle2 == "Custom" then
+0051 | 				arg1.IdleSound.SoundId = ServerStateRegistryService:Get("CustomIdle") or ""
+0052 | 			else
+0053 | 				arg1.IdleSound.SoundId = resolveIdleSoundId(Idle2) or ""
+0054 | 			end
+0055 | 		end
+0056 | 		arg1.IdleSound.Parent = arg1.Model.PrimaryPart:WaitForChild("SoundPos")
+0057 | 	end
+0058 | end
+0059 | function t.Activate(_, _2, arg1)
+0060 | 	--[[ line: 65 | upvalues: (ref) CharacterService, (ref) ClientItemService, (ref) Settings]]
+0061 | 	if not arg1.IdleSound then
+0062 | 		CreateIdleSound(arg1, arg1.Module.Name, arg1.ModuleInfo)
+0063 | 		if not arg1.IdleSound then return end
+0064 | 	end
+0065 | 	if arg1.IdleSound.SoundId == "" then return end
+0066 | 	local DistanceFromLocalCamera = arg1.DataRegistry:Get("DistanceFromLocalCamera") or 1 / 0
+0067 | 	if arg1.IdleSound.IsPlaying == false then
+0068 | 		if DistanceFromLocalCamera <= arg1.IdleSound.RollOffMaxDistance and (not arg1.TestedIdleSound or tick() - arg1.TestedIdleSound >= 0.25) then
+0069 | 			arg1.TestedIdleSound = tick()
+0070 | 			local flag = false
+0071 | 			local LocalCharacter = CharacterService:GetLocalCharacter()
+0072 | 			if LocalCharacter then
+0073 | 				for _3, v1 in LocalCharacter.DataRegistry:Get("Perks") do
+0074 | 					local ItemFromID = ClientItemService:GetItemFromID(v1)
+0075 | 					if ItemFromID then
+0076 | 						local ItemFromID2 = require(ItemFromID)
+0077 | 						if ItemFromID2.PerkTraits and ItemFromID2.PerkTraits.Nextbot then
+0078 | 							flag = ItemFromID2.PerkTraits.Nextbot.HearThroughWalls and true or flag
+0079 | 							if ItemFromID2.PerkTraits.Nextbot.DistanceMultiplier and not arg1.UpdatedDistanceMultiplier then
+0080 | 								arg1.UpdatedDistanceMultiplier = true
+0081 | 								local IdleSound = arg1.IdleSound
+0082 | 								IdleSound.RollOffMaxDistance = IdleSound.RollOffMaxDistance * ItemFromID2.PerkTraits.Nextbot.DistanceMultiplier
+0083 | 								local IdleSound2 = arg1.IdleSound
+0084 | 								IdleSound2.RollOffMinDistance = IdleSound2.RollOffMinDistance * ItemFromID2.PerkTraits.Nextbot.DistanceMultiplier
+0085 | 							end
+0086 | 						end
+0087 | 					end
+0088 | 				end
+0089 | 			end
+0090 | 			local Map = workspace:FindFirstChild("Map")
+0091 | 			local Parts = Map and Map:FindFirstChild("Parts")
+0092 | 			if not flag and (Parts and (arg1.Model and arg1.Model.PrimaryPart)) then
+0093 | 				local raycastParams = RaycastParams.new()
+0094 | 				raycastParams.FilterDescendantsInstances = { Parts, arg1.Model }
+0095 | 				raycastParams.FilterType = Enum.RaycastFilterType.Include
+0096 | 				raycastParams.IgnoreWater = true
+0097 | 				local Raycast = workspace:Raycast(workspace.CurrentCamera.CFrame.Position, arg1.Model.PrimaryPart.Position - workspace.CurrentCamera.CFrame.Position, raycastParams)
+0098 | 				flag = Raycast and Raycast.Instance:IsDescendantOf(arg1.Model) and true or flag
+0099 | 			end
+0100 | 			if flag then
+0101 | 				arg1.IdleSound:Play()
+0102 | 				if not arg1.IdleVolume then
+0103 | 					arg1.IdleVolume = arg1.IdleSound.Volume
+0104 | 				end
+0105 | 				arg1.IdleSound.Volume = arg1.IdleVolume * Settings.Get("NextbotVolume") / 100
+0106 | 			end
+0107 | 		else
+0108 | 			return
+0109 | 		end
+0110 | 		return
+0111 | 	end
+0112 | 	if arg1.IdleSound.RollOffMaxDistance <= DistanceFromLocalCamera then
+0113 | 		arg1.IdleSound:Stop()
+0114 | 	end
+0115 | end
+0116 | return t
+ROOT: ServerScriptService.Services
+[ROOT NOT FOUND]
+
+==================================================
+FINAL SUMMARY
+==================================================
+Scripts scanned: 296
+Successfully decompiled: 296
+Decompile errors: 0
+Relevant modules: 24
+Decompiler available: true
+Source bytes processed: 217529
