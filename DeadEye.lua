@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.300"
+local SCRIPT_VERSION = "1.301"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -25031,8 +25031,9 @@ function toolSkin.getDisplayReplacementId(itemId)
         return nil
     end
 
-    -- Emote wheel IDs are logical selection IDs. Only visual queries are
-    -- redirected; EmoteWheel.OnPick continues sending the original ID.
+    -- Native wheel display redirection is intentionally emote-only.
+    -- Deployables keep the game's original wheel output; their deployed
+    -- model and placement preview continue using the existing hooks.
     if enabled then
         local emoteSlot = getSlotByOriginalId(itemId)
         if emoteSlot and emoteSlot.replaceId then
@@ -25043,80 +25044,7 @@ function toolSkin.getDisplayReplacementId(itemId)
         end
     end
 
-    if not toolSkin.enabled then
-        return nil
-    end
-
-    local itemEntry
-    local lookupOK = pcall(function()
-        itemEntry = Registry.TryGetById(itemId)
-    end)
-    local itemModule = lookupOK and itemEntry and itemEntry.Module
-    if not itemModule then
-        return nil
-    end
-
-    local originalModule
-    pcall(function()
-        local original = itemModule:FindFirstChild("Original")
-        if original and original:IsA("ObjectValue") then
-            originalModule = original.Value
-        end
-    end)
-
-    local baseModule = originalModule or itemModule
-    local familyName = baseModule and baseModule.Name
-    if not familyName or toolSkin.familyKinds[familyName] ~= "Deployable" then
-        return nil
-    end
-
-    local currentId
-    if originalModule then
-        if itemModule.Name ~= "Default" then
-            currentId = itemId
-        end
-    else
-        local localCharacter
-        pcall(function()
-            localCharacter = __UI.CharacterService:GetLocalCharacter()
-        end)
-
-        local registries = {}
-        if localCharacter and localCharacter.DataRegistry then
-            table.insert(registries, localCharacter.DataRegistry)
-        end
-        if localCharacter
-            and localCharacter.ToolProfile
-            and localCharacter.ToolProfile.DataRegistry
-        then
-            table.insert(registries, localCharacter.ToolProfile.DataRegistry)
-        end
-
-        local registryFound = false
-        for _, dataRegistry in ipairs(registries) do
-            local nativeSkins
-            local ok = pcall(function()
-                nativeSkins = dataRegistry:Get("ToolSkins")
-            end)
-
-            if ok and type(nativeSkins) == "table" then
-                currentId = toolSkin.getCurrentSkinId(dataRegistry, familyName)
-                registryFound = true
-                break
-            end
-        end
-
-        -- Do not assume EMPTY/default when the live registry is unavailable.
-        if not registryFound then
-            return nil
-        end
-    end
-
-    return toolSkin.getReplacementIdForCurrentSkin(
-        familyName,
-        currentId,
-        "Deployable"
-    )
+    return nil
 end
 
 function toolSkin.installItemVisualHooks()
@@ -25244,22 +25172,8 @@ function toolSkin.installItemVisualHooks()
 
         if numericId and module then
             local isEmote = table.find(categories, "Emotes") ~= nil
-            local isDeployable = false
 
-            if table.find(categories, "Loadout") then
-                local baseModule = module
-                pcall(function()
-                    local original = module:FindFirstChild("Original")
-                    if original and original:IsA("ObjectValue") and original.Value then
-                        baseModule = original.Value
-                    end
-                end)
-
-                isDeployable = baseModule
-                    and toolSkin.familyKinds[baseModule.Name] == "Deployable"
-            end
-
-            if isEmote or isDeployable then
+            if isEmote then
                 addNameCandidate(numericId)
             end
         end
@@ -25336,23 +25250,6 @@ function toolSkin.refreshItemVisualWheels(force)
                     local ok, replacementName = pcall(originalName, slot.replaceId)
                     if ok and normalizeName(replacementName) == key then
                         addUnique(inverseMatches, slot.originalId)
-                    end
-                end
-            end
-        end
-
-        if toolSkin.enabled then
-            for index = 1, TOOL_SKIN_SLOT_COUNT do
-                local state = toolSkin.slots[index]
-                if state and state.originalId ~= nil and state.replaceId then
-                    local ok, replacementName = pcall(originalName, state.replaceId)
-                    if ok and normalizeName(replacementName) == key then
-                        local baseModule = toolSkin.familyModules[state.toolName]
-                        local baseId
-                        pcall(function()
-                            baseId = tonumber(baseModule:GetAttribute("ID"))
-                        end)
-                        addUnique(inverseMatches, baseId)
                     end
                 end
             end
