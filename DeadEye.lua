@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.299
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.304
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.303"
+local SCRIPT_VERSION = "1.304"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -1513,7 +1513,8 @@ local toolSkin = {
     itemVisualWrappers = {},
     itemVisualNameToIds = {},
     itemVisualSegmentStates = setmetatable({}, { __mode = "k" }),
-    itemVisualLastRefresh = 0
+    itemVisualLastRefresh = 0,
+    menuPreviewAttribute = nil
 }
 for index = 1, TOOL_SKIN_SLOT_COUNT do
     toolSkin.slots[index] = {
@@ -25147,15 +25148,13 @@ function toolSkin.installItemPreviewHooks()
 end
 
 
-function toolSkin.getDisplayReplacementId(itemId)
+function toolSkin.getDisplayReplacementId(itemId, methodName)
     itemId = tonumber(itemId)
     if not itemId then
         return nil
     end
 
-    -- Native wheel display redirection is intentionally emote-only.
-    -- Deployables keep the game's original wheel output; their deployed
-    -- model and placement preview continue using the existing hooks.
+    -- Keep native emote-wheel replacement behavior unchanged.
     if enabled then
         local emoteSlot = getSlotByOriginalId(itemId)
         if emoteSlot and emoteSlot.replaceId then
@@ -25164,6 +25163,83 @@ function toolSkin.getDisplayReplacementId(itemId)
                 return replacementId
             end
         end
+    end
+
+    -- ToolProfile and Deployable item cards use the Inventory ItemVisual
+    -- icon path. Their 3D previews are handled separately by ClientItemService.
+    if not toolSkin.enabled or methodName ~= "Icon" then
+        return nil
+    end
+
+    local registryEntry
+    pcall(function()
+        registryEntry = Registry.TryGetById(itemId)
+    end)
+    local itemModule = registryEntry and registryEntry.Module
+    if not itemModule or not itemModule:IsA("ModuleScript") then
+        return nil
+    end
+
+    local originalModule
+    pcall(function()
+        local original = itemModule:FindFirstChild("Original")
+        if original and original:IsA("ObjectValue")
+            and original.Value and original.Value:IsA("ModuleScript")
+        then
+            originalModule = original.Value
+        end
+    end)
+
+    local baseModule = originalModule or itemModule
+    local familyName = baseModule.Name
+    local familyKind = toolSkin.familyKinds[familyName]
+    if familyKind ~= "ToolProfile" and familyKind ~= "Deployable" then
+        return nil
+    end
+
+    local currentId
+    if originalModule then
+        if itemModule.Name ~= "Default" then
+            currentId = itemId
+        end
+    else
+        local localCharacter
+        pcall(function()
+            localCharacter = __UI.CharacterService:GetLocalCharacter()
+        end)
+
+        local registries = {}
+        if localCharacter and localCharacter.DataRegistry then
+            table.insert(registries, localCharacter.DataRegistry)
+        end
+        if localCharacter
+            and localCharacter.ToolProfile
+            and localCharacter.ToolProfile.DataRegistry
+        then
+            table.insert(registries, localCharacter.ToolProfile.DataRegistry)
+        end
+
+        for _, dataRegistry in ipairs(registries) do
+            local ok, skinId = pcall(function()
+                return toolSkin.getCurrentSkinId(dataRegistry, familyName)
+            end)
+            if ok and skinId ~= nil then
+                currentId = skinId
+                break
+            end
+        end
+    end
+
+    local replacementId = toolSkin.getReplacementIdForCurrentSkin(
+        familyName,
+        currentId,
+        familyKind
+    )
+
+    if replacementId and replacementId ~= itemId
+        and Registry.TryGetById(replacementId)
+    then
+        return replacementId
     end
 
     return nil
@@ -25202,7 +25278,7 @@ function toolSkin.installItemVisualHooks()
         return function(itemId, ...)
             local displayId
             pcall(function()
-                displayId = toolSkin.getDisplayReplacementId(itemId)
+                displayId = toolSkin.getDisplayReplacementId(itemId, methodName)
             end)
 
             if displayId and displayId ~= tonumber(itemId) then
@@ -25761,10 +25837,38 @@ function toolSkin.installHooks()
     local originalCharacter = characterClass.GetCharacterInfoFromTool
     local originalViewmodel = viewmodelClass.GetViewmodelInfoFromTool
 
+    -- Inventory creates a local mannequin and marks it with RigService's
+    -- PreviewAttribute. Permit the existing ToolProfile variant lookup on
+    -- that mannequin while keeping it disabled for every other player.
+    toolSkin.menuPreviewAttribute = nil
+    pcall(function()
+        local services = ReplicatedStorage:FindFirstChild("Services")
+        local asset = services and services:FindFirstChild("Asset")
+        local rigServiceModule = asset and asset:FindFirstChild("RigService")
+        if rigServiceModule and rigServiceModule:IsA("ModuleScript") then
+            local rigService = require(rigServiceModule)
+            if type(rigService.PreviewAttribute) == "string" then
+                toolSkin.menuPreviewAttribute = rigService.PreviewAttribute
+            end
+        end
+    end)
+
     local function getReplacementVariant(self, baseToolModule)
         local toolProfile = self and self.Parent
         local characterContext = toolProfile and toolProfile.Parent
-        if not characterContext or characterContext.Local ~= true then
+        local isLocalCharacter = characterContext ~= nil
+            and characterContext.Local == true
+
+        local isMenuPreview = false
+        if self and self.Character and toolSkin.menuPreviewAttribute then
+            pcall(function()
+                isMenuPreview = self.Character:GetAttribute(
+                    toolSkin.menuPreviewAttribute
+                ) == true
+            end)
+        end
+
+        if not isLocalCharacter and not isMenuPreview then
             return nil
         end
 
