@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.291
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.292
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.291"
+local SCRIPT_VERSION = "1.292"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -24069,10 +24069,9 @@ function toolSkin.createToolVariantPreview(toolName, variantName, viewport)
         local variant = variants and variants:FindFirstChild(variantName)
         local character = variant and variant:FindFirstChild("Character")
 
-        --// Tool variants store the actual preview model at Character.Tool.
-        --// Some variants use a ModuleScript for Character and inherit the
-        --// default model, so only use the default model as a visual fallback.
-        if character and character:IsA("Folder") then
+        --// Both Folder and ModuleScript Character variants can own Tool.
+        --// ToolProfile clones Module.Tool directly when this is a ModuleScript.
+        if character then
             source = character:FindFirstChild("Tool")
         end
 
