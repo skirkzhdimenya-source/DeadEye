@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.299"
+local SCRIPT_VERSION = "1.300"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -1506,7 +1506,14 @@ local toolSkin = {
     itemPreviewHooked = false,
     itemPreviewService = nil,
     itemPreviewOriginals = {},
-    itemPreviewWrappers = {}
+    itemPreviewWrappers = {},
+    itemVisualHooked = false,
+    itemVisualModule = nil,
+    itemVisualOriginals = {},
+    itemVisualWrappers = {},
+    itemVisualNameToIds = {},
+    itemVisualSegmentStates = setmetatable({}, { __mode = "k" }),
+    itemVisualLastRefresh = 0
 }
 for index = 1, TOOL_SKIN_SLOT_COUNT do
     toolSkin.slots[index] = {
@@ -24619,6 +24626,11 @@ function toolSkin.saveState()
     end
     savedConfig.toolSkins = saved
     pcall(saveSavedConfig)
+    if type(toolSkin.refreshItemVisualWheels) == "function" then
+        task.defer(function()
+            pcall(toolSkin.refreshItemVisualWheels, true)
+        end)
+    end
 end
 
 function toolSkin.getPickerList(slotIndex, side)
@@ -24710,6 +24722,11 @@ function toolSkin.updateToggle()
         end
     end)
     toolSkin.updateStatus()
+    if type(toolSkin.refreshItemVisualWheels) == "function" then
+        task.defer(function()
+            pcall(toolSkin.refreshItemVisualWheels, true)
+        end)
+    end
 end
 
 function toolSkin.hasValidMapping()
@@ -25019,6 +25036,490 @@ function toolSkin.installItemPreviewHooks()
     return toolSkin.itemPreviewHooked
 end
 
+
+function toolSkin.getDisplayReplacementId(itemId)
+    itemId = tonumber(itemId)
+    if not itemId then
+        return nil
+    end
+
+    -- Emote wheel IDs are logical selection IDs. Only visual queries are
+    -- redirected; EmoteWheel.OnPick continues sending the original ID.
+    if enabled then
+        local emoteSlot = getSlotByOriginalId(itemId)
+        if emoteSlot and emoteSlot.replaceId then
+            local replacementId = tonumber(emoteSlot.replaceId)
+            if replacementId and Registry.TryGetById(replacementId) then
+                return replacementId
+            end
+        end
+    end
+
+    if not toolSkin.enabled then
+        return nil
+    end
+
+    local itemEntry
+    local lookupOK = pcall(function()
+        itemEntry = Registry.TryGetById(itemId)
+    end)
+    local itemModule = lookupOK and itemEntry and itemEntry.Module
+    if not itemModule then
+        return nil
+    end
+
+    local originalModule
+    pcall(function()
+        local original = itemModule:FindFirstChild("Original")
+        if original and original:IsA("ObjectValue") then
+            originalModule = original.Value
+        end
+    end)
+
+    local baseModule = originalModule or itemModule
+    local familyName = baseModule and baseModule.Name
+    if not familyName or toolSkin.familyKinds[familyName] ~= "Deployable" then
+        return nil
+    end
+
+    local currentId
+    if originalModule then
+        if itemModule.Name ~= "Default" then
+            currentId = itemId
+        end
+    else
+        local localCharacter
+        pcall(function()
+            localCharacter = __UI.CharacterService:GetLocalCharacter()
+        end)
+
+        local registries = {}
+        if localCharacter and localCharacter.DataRegistry then
+            table.insert(registries, localCharacter.DataRegistry)
+        end
+        if localCharacter
+            and localCharacter.ToolProfile
+            and localCharacter.ToolProfile.DataRegistry
+        then
+            table.insert(registries, localCharacter.ToolProfile.DataRegistry)
+        end
+
+        local registryFound = false
+        for _, dataRegistry in ipairs(registries) do
+            local nativeSkins
+            local ok = pcall(function()
+                nativeSkins = dataRegistry:Get("ToolSkins")
+            end)
+
+            if ok and type(nativeSkins) == "table" then
+                currentId = toolSkin.getCurrentSkinId(dataRegistry, familyName)
+                registryFound = true
+                break
+            end
+        end
+
+        -- Do not assume EMPTY/default when the live registry is unavailable.
+        if not registryFound then
+            return nil
+        end
+    end
+
+    return toolSkin.getReplacementIdForCurrentSkin(
+        familyName,
+        currentId,
+        "Deployable"
+    )
+end
+
+function toolSkin.installItemVisualHooks()
+    if toolSkin.itemVisualHooked then
+        return true
+    end
+
+    local client = ReplicatedStorage:FindFirstChild("Client")
+    local ui = client and client:FindFirstChild("UI")
+    local components = ui and ui:FindFirstChild("Components")
+    local cards = components and components:FindFirstChild("Cards")
+    local moduleScript = cards and cards:FindFirstChild("ItemVisual")
+
+    if not moduleScript or not moduleScript:IsA("ModuleScript") then
+        warn("[DeadEye] ItemVisual module not found")
+        return false
+    end
+
+    local itemVisual
+    local requireOK, requireError = pcall(function()
+        itemVisual = require(moduleScript)
+    end)
+
+    if not requireOK or type(itemVisual) ~= "table" then
+        warn("[DeadEye] ItemVisual require failed: " .. tostring(requireError))
+        return false
+    end
+
+    local originals = {}
+    local wrappers = {}
+
+    local function makeIdHook(methodName, original)
+        return function(itemId, ...)
+            local displayId
+            pcall(function()
+                displayId = toolSkin.getDisplayReplacementId(itemId)
+            end)
+
+            if displayId and displayId ~= tonumber(itemId) then
+                local args = table.pack(...)
+                local call = table.pack(pcall(function()
+                    return original(
+                        displayId,
+                        table.unpack(args, 1, args.n)
+                    )
+                end))
+
+                if call[1] then
+                    return table.unpack(call, 2, call.n)
+                end
+            end
+
+            return original(itemId, ...)
+        end
+    end
+
+    for _, methodName in ipairs({
+        "Name",
+        "ShortName",
+        "Icon",
+        "Model"
+    }) do
+        local original = itemVisual[methodName]
+        if type(original) == "function" then
+            local wrapper = makeIdHook(methodName, original)
+            local patchOK = pcall(function()
+                itemVisual[methodName] = wrapper
+            end)
+
+            if patchOK and itemVisual[methodName] == wrapper then
+                originals[methodName] = original
+                wrappers[methodName] = wrapper
+            end
+        end
+    end
+
+    if not originals.Name or not originals.Icon or not originals.Model then
+        for methodName, wrapper in pairs(wrappers) do
+            pcall(function()
+                if itemVisual[methodName] == wrapper then
+                    itemVisual[methodName] = originals[methodName]
+                end
+            end)
+        end
+        warn("[DeadEye] ItemVisual required methods could not be hooked")
+        return false
+    end
+
+    toolSkin.itemVisualModule = itemVisual
+    toolSkin.itemVisualOriginals = originals
+    toolSkin.itemVisualWrappers = wrappers
+    toolSkin.itemVisualNameToIds = {}
+    toolSkin.itemVisualSegmentStates = setmetatable({}, { __mode = "k" })
+
+    -- Build a name index for the exact ItemRenderer Segment instances.
+    -- The current wheel renderer stores Title/Icon/Art in each Segment.
+    local allItems
+    pcall(function()
+        allItems = Registry.GetAll()
+    end)
+
+    local function addNameCandidate(id)
+        local ok, itemName = pcall(originals.Name, id)
+        if not ok or type(itemName) ~= "string" or itemName == "" then
+            return
+        end
+
+        local key = string.lower(itemName):gsub("[%s_%-%'%.]", "")
+        if key == "" then
+            return
+        end
+
+        local ids = toolSkin.itemVisualNameToIds[key]
+        if not ids then
+            ids = {}
+            toolSkin.itemVisualNameToIds[key] = ids
+        end
+        table.insert(ids, tonumber(id))
+    end
+
+    for id, data in pairs(allItems or {}) do
+        local numericId = tonumber(id)
+        local module = data and data.Module
+        local categories = data and data.Categories or {}
+
+        if numericId and module then
+            local isEmote = table.find(categories, "Emotes") ~= nil
+            local isDeployable = false
+
+            if table.find(categories, "Loadout") then
+                local baseModule = module
+                pcall(function()
+                    local original = module:FindFirstChild("Original")
+                    if original and original:IsA("ObjectValue") and original.Value then
+                        baseModule = original.Value
+                    end
+                end)
+
+                isDeployable = baseModule
+                    and toolSkin.familyKinds[baseModule.Name] == "Deployable"
+            end
+
+            if isEmote or isDeployable then
+                addNameCandidate(numericId)
+            end
+        end
+    end
+
+    toolSkin.itemVisualHooked = next(wrappers) ~= nil
+    if toolSkin.itemVisualHooked then
+        local names = {}
+        for name in pairs(wrappers) do
+            table.insert(names, name)
+        end
+        table.sort(names)
+        __DDCore.Log("ItemVisual hooks installed: " .. table.concat(names, ", "))
+        return true
+    end
+
+    warn("[DeadEye] ItemVisual hook assignment failed")
+    return false
+end
+
+function toolSkin.refreshItemVisualWheels(force)
+    if not toolSkin.itemVisualHooked then
+        return false
+    end
+
+    local now = os.clock()
+    if not force and now - (toolSkin.itemVisualLastRefresh or 0) < 0.25 then
+        return false
+    end
+    toolSkin.itemVisualLastRefresh = now
+
+    local playerGui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+    if not playerGui then
+        return false
+    end
+
+    local originals = toolSkin.itemVisualOriginals
+    local originalName = originals.Name
+    local originalIcon = originals.Icon
+    local originalModel = originals.Model
+    if not originalName or not originalIcon or not originalModel then
+        return false
+    end
+
+    local function normalizeName(value)
+        return string.lower(tostring(value or "")):gsub("[%s_%-%'%.]", "")
+    end
+
+    local function addUnique(target, id)
+        id = tonumber(id)
+        if not id then
+            return
+        end
+        for _, existing in ipairs(target) do
+            if existing == id then
+                return
+            end
+        end
+        table.insert(target, id)
+    end
+
+    local function resolveOriginalId(titleText, iconImage)
+        local key = normalizeName(titleText)
+        if key == "" then
+            return nil
+        end
+
+        local inverseMatches = {}
+
+        if enabled then
+            for index = 1, SLOT_COUNT do
+                local slot = slots[index]
+                if slot and slot.originalId and slot.replaceId then
+                    local ok, replacementName = pcall(originalName, slot.replaceId)
+                    if ok and normalizeName(replacementName) == key then
+                        addUnique(inverseMatches, slot.originalId)
+                    end
+                end
+            end
+        end
+
+        if toolSkin.enabled then
+            for index = 1, TOOL_SKIN_SLOT_COUNT do
+                local state = toolSkin.slots[index]
+                if state and state.originalId ~= nil and state.replaceId then
+                    local ok, replacementName = pcall(originalName, state.replaceId)
+                    if ok and normalizeName(replacementName) == key then
+                        local baseModule = toolSkin.familyModules[state.toolName]
+                        local baseId
+                        pcall(function()
+                            baseId = tonumber(baseModule:GetAttribute("ID"))
+                        end)
+                        addUnique(inverseMatches, baseId)
+                    end
+                end
+            end
+        end
+
+        if #inverseMatches == 1 then
+            return inverseMatches[1]
+        elseif #inverseMatches > 1 then
+            return nil
+        end
+
+        local candidates = toolSkin.itemVisualNameToIds[key]
+        if type(candidates) ~= "table" or #candidates == 0 then
+            return nil
+        end
+
+        if #candidates == 1 then
+            return candidates[1]
+        end
+
+        local iconMatches = {}
+        for _, candidateId in ipairs(candidates) do
+            local ok, candidateIcon = pcall(originalIcon, candidateId)
+            if ok and tostring(candidateIcon or "") == tostring(iconImage or "") then
+                addUnique(iconMatches, candidateId)
+            end
+        end
+
+        if #iconMatches == 1 then
+            return iconMatches[1]
+        end
+
+        return nil
+    end
+
+    local function getSegmentParts(segment)
+        local title = segment:FindFirstChild("Title")
+        local icon = segment:FindFirstChild("Icon")
+        local art = segment:FindFirstChild("Art")
+
+        local titleOK = title
+            and (title:IsA("TextLabel") or title:IsA("TextButton"))
+        local iconOK = icon
+            and (icon:IsA("ImageLabel") or icon:IsA("ImageButton"))
+
+        if not titleOK or not iconOK or not art then
+            return nil
+        end
+
+        return title, icon, art
+    end
+
+    local function getViewport(art)
+        if art:IsA("ViewportFrame") then
+            return art
+        end
+        for _, descendant in ipairs(art:GetDescendants()) do
+            if descendant:IsA("ViewportFrame") then
+                return descendant
+            end
+        end
+        return nil
+    end
+
+    for _, segment in ipairs(playerGui:GetDescendants()) do
+        if segment.Name == "Segment" and segment:IsA("GuiObject") then
+            local title, icon, art = getSegmentParts(segment)
+            if title and icon and art then
+                local state = toolSkin.itemVisualSegmentStates[segment]
+                local currentTitle = tostring(title.Text or "")
+                local currentIcon = tostring(icon.Image or "")
+
+                if state then
+                    local currentDisplayId = toolSkin.getDisplayReplacementId(state.originalId)
+                        or state.originalId
+                    local expectedName = ""
+                    pcall(function()
+                        expectedName = originalName(currentDisplayId)
+                    end)
+
+                    local originalTitle = ""
+                    pcall(function()
+                        originalTitle = originalName(state.originalId)
+                    end)
+
+                    if normalizeName(currentTitle) ~= normalizeName(expectedName)
+                        and normalizeName(currentTitle) ~= normalizeName(originalTitle)
+                    then
+                        local detectedId = resolveOriginalId(currentTitle, currentIcon)
+                        if detectedId then
+                            state.originalId = detectedId
+                            state.appliedId = nil
+                        else
+                            state = nil
+                            toolSkin.itemVisualSegmentStates[segment] = nil
+                        end
+                    elseif currentTitle == "" then
+                        state = nil
+                        toolSkin.itemVisualSegmentStates[segment] = nil
+                    end
+                end
+
+                if not state then
+                    local detectedId = resolveOriginalId(currentTitle, currentIcon)
+                    if detectedId then
+                        state = {
+                            originalId = detectedId,
+                            appliedId = nil,
+                            viewport = nil
+                        }
+                        toolSkin.itemVisualSegmentStates[segment] = state
+                    end
+                end
+
+                if state then
+                    local displayId = toolSkin.getDisplayReplacementId(state.originalId)
+                        or state.originalId
+                    local displayName
+                    local displayIcon
+
+                    local displayOK = pcall(function()
+                        displayName = originalName(displayId)
+                        displayIcon = originalIcon(displayId)
+                    end)
+
+                    if displayOK then
+                        if title.Text ~= displayName then
+                            title.Text = displayName
+                        end
+
+                        local image = displayIcon or ""
+                        if icon.Image ~= image then
+                            icon.Image = image
+                        end
+                        icon.Visible = displayIcon ~= nil
+
+                        local viewport = getViewport(art)
+                        if viewport and (
+                            state.appliedId ~= displayId
+                            or state.viewport ~= viewport
+                        ) then
+                            pcall(originalModel, displayId, viewport)
+                        end
+
+                        state.appliedId = displayId
+                        state.viewport = viewport
+                    end
+                end
+            end
+        end
+    end
+
+    return true
+end
+
 function toolSkin.installDeployableHooks()
     local installed = false
 
@@ -25204,6 +25705,7 @@ function toolSkin.installDeployableHooks()
 end
 
 function toolSkin.installHooks()
+    toolSkin.installItemVisualHooks()
     toolSkin.installItemPreviewHooks()
 
     if toolSkin.hooked then
@@ -25357,6 +25859,7 @@ end
 function toolSkin.restoreHooks()
     if not toolSkin.hooked
         and not toolSkin.itemPreviewHooked
+        and not toolSkin.itemVisualHooked
         and not toolSkin.deployableHooked
         and not toolSkin.placingHooked
     then
@@ -25378,6 +25881,25 @@ function toolSkin.restoreHooks()
     toolSkin.itemPreviewService = nil
     toolSkin.itemPreviewOriginals = {}
     toolSkin.itemPreviewWrappers = {}
+
+    if toolSkin.itemVisualModule then
+        for methodName, wrapper in pairs(toolSkin.itemVisualWrappers or {}) do
+            pcall(function()
+                if toolSkin.itemVisualModule[methodName] == wrapper then
+                    toolSkin.itemVisualModule[methodName] =
+                        toolSkin.itemVisualOriginals[methodName]
+                end
+            end)
+        end
+    end
+
+    toolSkin.itemVisualHooked = false
+    toolSkin.itemVisualModule = nil
+    toolSkin.itemVisualOriginals = {}
+    toolSkin.itemVisualWrappers = {}
+    toolSkin.itemVisualNameToIds = {}
+    toolSkin.itemVisualSegmentStates = setmetatable({}, { __mode = "k" })
+    toolSkin.itemVisualLastRefresh = 0
 
     pcall(function()
         if toolSkin.characterClass
@@ -27674,6 +28196,7 @@ __UI.__L.addConnection(
                 return
             end
             NativeWheel.sync()
+            toolSkin.refreshItemVisualWheels()
             EmoteRuntime.checkState()
         end
     )
