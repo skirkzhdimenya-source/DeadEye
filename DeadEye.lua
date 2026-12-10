@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.283"
+local SCRIPT_VERSION = "1.284"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -146,6 +146,7 @@ __DDCore.CleanupHooks = {
     "UNUSUAL_SWAPPER_CLEANUP",
     "DEADEYE_PORTRAIT_CLEANUP",
     "DEADEYE_COSMETIC_CLEANUP",
+    "DEADEYE_TOOL_SKIN_CLEANUP",
     "EMOTE_SWAPPER_CLEANUP",
     "DEADEYE_HERMES_MOVEMENT_CLEANUP"
 }
@@ -194,6 +195,7 @@ local savedConfig = {
         slot1 = {},
         slot2 = {}
     },
+    toolSkins = {},
     others = {},
     main = {
         jumpDelay = 0.01,
@@ -267,6 +269,9 @@ function loadSavedConfig()
     end
     if type(decoded.cosmetic) == "table" then
         savedConfig.cosmetic = decoded.cosmetic
+    end
+    if type(decoded.toolSkins) == "table" then
+        savedConfig.toolSkins = decoded.toolSkins
     end
     if type(decoded.others) == "table" then
         savedConfig.others = decoded.others
@@ -1460,6 +1465,37 @@ local cosmetic = {
 }
 
 __UI.__L.normalizeUnusualIconKey = function(value)
+local TOOL_SKIN_SLOT_COUNT = 4
+local toolSkin = {
+    slots = {},
+    list = {},
+    toolNames = {},
+    enabled = false,
+    picking = false,
+    pickerSide = nil,
+    pickerList = {},
+    page = nil,
+    pageStatus = nil,
+    categoryButton = nil,
+    hooked = false,
+    characterClass = nil,
+    viewmodelClass = nil,
+    originalCharacterLookup = nil,
+    originalViewmodelLookup = nil,
+    characterHook = nil,
+    viewmodelHook = nil
+}
+for index = 1, TOOL_SKIN_SLOT_COUNT do
+    toolSkin.slots[index] = {
+        toolName = nil,
+        originalId = nil,
+        replaceId = nil,
+        originalName = nil,
+        replaceName = nil
+    }
+end
+
+
     value = tostring(value or "")
     value = string.lower(value)
     value = string.gsub(value, "[^%w]", "")
@@ -3254,6 +3290,7 @@ function cosmetic.updateToggle()
 end
 
 function cosmetic.closePicker()
+    toolSkin.picking = false
     cosmetic.picking = false
     cosmetic.pickerSide = nil
     if unusualPicker then
@@ -3634,6 +3671,9 @@ function cosmetic.rebuildPicker()
             unusualPickerSearch.Text
             or ""
         )
+    local pickerList = toolSkin.picking
+        and toolSkin.pickerList
+        or cosmetic.list
     local shown = 0
 
     do
@@ -3691,12 +3731,16 @@ function cosmetic.rebuildPicker()
                         )
 
                     if slotIndex and side then
-                        cosmetic.select(
-                            slotIndex,
-                            side,
-                            nil,
-                            nil
-                        )
+                        if toolSkin.picking then
+                            toolSkin.select(slotIndex, side, nil, nil, nil)
+                        else
+                            cosmetic.select(
+                                slotIndex,
+                                side,
+                                nil,
+                                nil
+                            )
+                        end
                     end
                 end
             )
@@ -3705,13 +3749,13 @@ function cosmetic.rebuildPicker()
     end
 
     for index, data in ipairs(
-        cosmetic.list
+        pickerList
     ) do
         local name = tostring(
                 data.name
                 or data.id
             )
-        local lower = string.lower(name)
+        local lower = string.lower(name .. " " .. tostring(data.toolName or ""))
         local idText = tostring(data.id)
 
         if query == ""
@@ -3733,10 +3777,9 @@ function cosmetic.rebuildPicker()
             local button = Instance.new(
                     "TextButton"
                 )
-            button.Name = "Cosmetic_"
-                    .. tostring(
-                        data.id
-                    )
+            button.Name = data.isEmpty
+                and ("ToolSkin_EMPTY_" .. tostring(data.toolName or index))
+                or ("Cosmetic_" .. tostring(data.id))
             button:SetAttribute(
                 "DeadEyePickerSearch",
                 lower
@@ -3831,6 +3874,22 @@ function cosmetic.rebuildPicker()
             previewCorner.CornerRadius = UDim.new(0, 10)
             previewCorner.Parent = preview
 
+            if data.isEmpty then
+                preview.BackgroundColor3 = Color3.fromRGB(39, 45, 54)
+                preview.BackgroundTransparency = 0
+                local emptyPreviewLabel = Instance.new("TextLabel")
+                emptyPreviewLabel.Name = "EmptyPreviewLabel"
+                emptyPreviewLabel.Size = UDim2.new(1, -8, 1, -8)
+                emptyPreviewLabel.Position = UDim2.new(0, 4, 0, 4)
+                emptyPreviewLabel.BackgroundTransparency = 1
+                emptyPreviewLabel.Text = "DEFAULT\n" .. tostring(data.toolName or "TOOL")
+                emptyPreviewLabel.TextSize = 14
+                emptyPreviewLabel.Font = Enum.Font.GothamBold
+                emptyPreviewLabel.TextColor3 = Color3.fromRGB(220, 226, 236)
+                emptyPreviewLabel.TextWrapped = true
+                emptyPreviewLabel.ZIndex = 34
+                emptyPreviewLabel.Parent = preview
+            else
             local cachedPreview = cosmeticPreviewCache[data.id]
 
             if cachedPreview
@@ -3906,6 +3965,8 @@ function cosmetic.rebuildPicker()
                 end)
 
                 cosmeticPreviewCache[data.id] = preview
+            end
+
             end
 
             local glass = Instance.new(
@@ -4023,12 +4084,22 @@ function cosmetic.rebuildPicker()
                             )
 
                         if slotIndex and side then
-                            cosmetic.select(
-                                slotIndex,
-                                side,
-                                data.id,
-                                data.name
-                            )
+                            if toolSkin.picking then
+                                toolSkin.select(
+                                    slotIndex,
+                                    side,
+                                    data.id,
+                                    data.name,
+                                    data.toolName
+                                )
+                            else
+                                cosmetic.select(
+                                    slotIndex,
+                                    side,
+                                    data.id,
+                                    data.name
+                                )
+                            end
                         end
                     end
                 )
@@ -4042,15 +4113,19 @@ function cosmetic.rebuildPicker()
         )
 
     if unusualStatus then
-        unusualStatus.Text = "Cosmetics: "
-                .. tostring(
-                    #cosmetic.list
-                )
+        if toolSkin.picking then
+            unusualStatus.Text = "Tool skins: "
+                .. tostring(#pickerList)
                 .. " • "
-                .. tostring(
-                    shown
-                )
+                .. tostring(shown)
                 .. " found"
+        else
+            unusualStatus.Text = "Cosmetics: "
+                .. tostring(#cosmetic.list)
+                .. " • "
+                .. tostring(shown)
+                .. " found"
+        end
     end
     cosmeticPickerPreloaded = true
 end
@@ -4059,6 +4134,7 @@ function cosmetic.openPicker(
     slotIndex,
     side
 )
+    toolSkin.picking = false
     cosmetic.picking = true
     cosmetic.pickerSide = tostring(slotIndex)
         .. ":"
@@ -12216,6 +12292,8 @@ end
 function UnusualFns.closeUnusualPicker()
     unusualPicker.Visible = false
     unusualPickerSide = nil
+    toolSkin.picking = false
+    cosmeticPickerPreloaded = false
     cosmetic.picking = false
     cosmetic.pickerSide = nil
 end
@@ -12249,7 +12327,7 @@ UnusualFns.addUnusualConnection(
     ):Connect(
         function()
             if unusualPicker.Visible then
-                if cosmetic.picking then
+                if cosmetic.picking or toolSkin.picking then
                     cosmetic.rebuildPicker()
                 else
                     UnusualFns.rebuildUnusualPicker()
@@ -23196,6 +23274,10 @@ avatarCategoryButton = __UI.__L.makeCategoryButton(
         "AVATAR",
         181
     )
+toolSkin.categoryButton = __UI.__L.makeCategoryButton(
+        "TOOL SKINS",
+        216
+    )
 --// =========================================================
 --// CATEGORY SWITCH
 --// =========================================================
@@ -23211,6 +23293,7 @@ __UI.__L.setCategory = function(category)
         unusualPage.Visible = false
         others.page.Visible = false
         cosmetic.page.Visible = false
+        toolSkin.page.Visible = false
         otherFeatures.page.Visible = false
         SlotsScroll.Visible = false
 
@@ -23220,6 +23303,7 @@ __UI.__L.setCategory = function(category)
         cosmetic.categoryButton.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
         otherCategoryButton.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
         avatarCategoryButton.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+        toolSkin.categoryButton.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
 
         MainTitle.Text = "DeadEyes v" .. SCRIPT_VERSION
 
@@ -23242,6 +23326,14 @@ __UI.__L.setCategory = function(category)
             cosmetic.page.Visible = true
             cosmetic.categoryButton.BackgroundColor3 = Color3.fromRGB(65, 65, 65)
             cosmetic.updateToggle()
+
+        elseif category == "ToolSkins" then
+            Toggle.Visible = true
+            Toggle.Parent = toolSkin.page
+            Toggle.LayoutOrder = 0
+            toolSkin.page.Visible = true
+            toolSkin.categoryButton.BackgroundColor3 = Color3.fromRGB(65, 65, 65)
+            toolSkin.updateToggle()
 
         elseif category == "Others" then
             otherFeatures.page.Visible = true
@@ -23318,6 +23410,16 @@ UnusualFns.addUnusualConnection(
         __UI.__L.setCategory("Avatar")
     end)
 )
+
+UnusualFns.addUnusualConnection(
+    toolSkin.categoryButton.MouseButton1Click:Connect(function()
+        if mainMinimized then
+            setMainMinimized(false)
+        end
+        __UI.__L.setCategory("ToolSkins")
+    end)
+)
+
 --// EXTERNAL CLEANUP
 --// =========================================================
 __UI.__L.cleanupUnusual = function()
@@ -23838,6 +23940,855 @@ cosmetic.loadState()
 cosmetic.buildList()
 cosmetic.installHook()
 cosmetic.buildUI()
+
+
+--// =========================================================
+--// TOOL SKIN SWAPPER
+--// Uses the game's native CharacterVisuals / ViewmodelVisuals
+--// variant lookup. ToolSkins in DataRegistry is never modified.
+--// =========================================================
+function toolSkin.getEntry(id)
+    id = tonumber(id)
+    if not id or id == 0 then
+        return nil
+    end
+    for _, entry in ipairs(toolSkin.list) do
+        if entry.id == id then
+            return entry
+        end
+    end
+    return nil
+end
+
+function toolSkin.getName(id)
+    local entry = toolSkin.getEntry(id)
+    return entry and entry.name or nil
+end
+
+function toolSkin.getToolName(id)
+    local entry = toolSkin.getEntry(id)
+    return entry and entry.toolName or nil
+end
+
+function toolSkin.buildList()
+    table.clear(toolSkin.list)
+    table.clear(toolSkin.toolNames)
+
+    local toolsFolder = ReplicatedStorage:FindFirstChild("Tools")
+    if not toolsFolder then
+        warn("[DeadEye] Tool skin list: ReplicatedStorage.Tools missing")
+        return
+    end
+
+    local all
+    local ok = pcall(function()
+        all = Registry.GetAll()
+    end)
+    if not ok or type(all) ~= "table" then
+        warn("[DeadEye] Tool skin list: Registry.GetAll failed")
+        return
+    end
+
+    local seenIds = {}
+    local seenTools = {}
+
+    for id, data in pairs(all) do
+        local numericId = tonumber(id)
+        local itemModule = data and data.Module
+
+        if numericId and itemModule and not seenIds[numericId] then
+            local original = itemModule:FindFirstChild("Original")
+            local baseModule = original
+                and original:IsA("ObjectValue")
+                and original.Value
+                or nil
+            local baseToolName = baseModule and baseModule.Name
+            local baseTool = baseToolName
+                and toolsFolder:FindFirstChild(baseToolName)
+                or nil
+            local variants = baseTool and baseTool:FindFirstChild("Variants")
+            local variant = variants
+                and variants:FindFirstChild(itemModule.Name)
+                or nil
+            local characterVariant = variant
+                and variant:FindFirstChild("Character")
+                or nil
+            local viewmodelVariant = variant
+                and variant:FindFirstChild("Viewmodel")
+                or nil
+
+            if baseTool
+                and characterVariant
+                and viewmodelVariant
+            then
+                seenIds[numericId] = true
+                table.insert(toolSkin.list, {
+                    id = numericId,
+                    name = itemModule.Name,
+                    toolName = baseToolName,
+                    module = itemModule
+                })
+                if not seenTools[baseToolName] then
+                    seenTools[baseToolName] = true
+                    table.insert(toolSkin.toolNames, baseToolName)
+                end
+            end
+        end
+    end
+
+    table.sort(toolSkin.list, function(a, b)
+        if a.toolName == b.toolName then
+            return a.name < b.name
+        end
+        return a.toolName < b.toolName
+    end)
+    table.sort(toolSkin.toolNames)
+
+    if #toolSkin.list == 0 then
+        warn("[DeadEye] Tool skin list: no compatible item variants found")
+    else
+        warn("[DeadEye] Tool skin variants loaded: " .. tostring(#toolSkin.list)
+            .. " across " .. tostring(#toolSkin.toolNames) .. " tools")
+    end
+end
+
+function toolSkin.loadState()
+    local saved = type(savedConfig.toolSkins) == "table"
+        and savedConfig.toolSkins
+        or {}
+
+    for index = 1, TOOL_SKIN_SLOT_COUNT do
+        local state = toolSkin.slots[index]
+        local savedSlot = saved["slot" .. tostring(index)]
+
+        if type(savedSlot) == "table" then
+            local toolName = type(savedSlot.toolName) == "string"
+                and savedSlot.toolName
+                or nil
+            local originalId = tonumber(savedSlot.originalId)
+            local replaceId = tonumber(savedSlot.replaceId)
+
+            if originalId ~= nil then
+                state.originalId = originalId
+                state.originalName = originalId == 0
+                    and "EMPTY"
+                    or toolSkin.getName(originalId)
+            end
+
+            if replaceId and replaceId ~= 0 then
+                state.replaceId = replaceId
+                state.replaceName = toolSkin.getName(replaceId)
+            end
+
+            state.toolName = toolName
+                or toolSkin.getToolName(state.originalId)
+                or toolSkin.getToolName(state.replaceId)
+        end
+    end
+end
+
+function toolSkin.saveState()
+    local saved = {}
+    for index = 1, TOOL_SKIN_SLOT_COUNT do
+        local state = toolSkin.slots[index]
+        saved["slot" .. tostring(index)] = {
+            toolName = state.toolName,
+            originalId = state.originalId,
+            replaceId = state.replaceId
+        }
+    end
+    savedConfig.toolSkins = saved
+    pcall(saveSavedConfig)
+end
+
+function toolSkin.getPickerList(slotIndex, side)
+    local state = toolSkin.slots[slotIndex]
+    local result = {}
+    local family = state and state.toolName
+
+    if side == "Original" then
+        if family then
+            table.insert(result, {
+                id = 0,
+                name = "EMPTY",
+                toolName = family,
+                isEmpty = true
+            })
+        else
+            for _, toolName in ipairs(toolSkin.toolNames) do
+                table.insert(result, {
+                    id = 0,
+                    name = "EMPTY • " .. toolName,
+                    toolName = toolName,
+                    isEmpty = true
+                })
+            end
+        end
+    end
+
+    for _, entry in ipairs(toolSkin.list) do
+        if not family or entry.toolName == family then
+            table.insert(result, entry)
+        end
+    end
+
+    return result
+end
+
+function toolSkin.updateRow(slotIndex)
+    local state = toolSkin.slots[slotIndex]
+    local row = toolSkin.page
+        and toolSkin.page:FindFirstChild("ToolSkinRow_" .. tostring(slotIndex))
+    if not state or not row then
+        return
+    end
+
+    local family = row:FindFirstChild("ToolName")
+    local original = row:FindFirstChild("OriginalButton")
+    local replace = row:FindFirstChild("ReplaceButton")
+
+    if family then
+        family.Text = state.toolName or "ANY TOOL"
+    end
+    if original then
+        original.Text = state.originalId == 0
+            and "EMPTY"
+            or (state.originalName or "Select")
+    end
+    if replace then
+        replace.Text = state.replaceName or "Select"
+    end
+end
+
+function toolSkin.updateStatus()
+    if not toolSkin.pageStatus then
+        return
+    end
+
+    local configured = 0
+    for index = 1, TOOL_SKIN_SLOT_COUNT do
+        local state = toolSkin.slots[index]
+        if state.toolName
+            and state.originalId ~= nil
+            and state.replaceId
+            and state.replaceId ~= 0
+            and state.replaceId ~= state.originalId
+        then
+            configured += 1
+        end
+    end
+
+    toolSkin.pageStatus.Text = tostring(#toolSkin.list)
+        .. " compatible skins • "
+        .. tostring(configured)
+        .. " mappings • EMPTY = default/no skin"
+end
+
+function toolSkin.updateToggle()
+    pcall(function()
+        if toolSkin.enabled then
+            Toggle.Text = "SWAP: ON"
+            Toggle.BackgroundColor3 = Color3.fromRGB(68, 74, 84)
+        else
+            Toggle.Text = "SWAP: OFF"
+            Toggle.BackgroundColor3 = Color3.fromRGB(47, 52, 61)
+        end
+    end)
+    toolSkin.updateStatus()
+end
+
+function toolSkin.hasValidMapping()
+    for index = 1, TOOL_SKIN_SLOT_COUNT do
+        local state = toolSkin.slots[index]
+        local replacement = toolSkin.getEntry(state.replaceId)
+        if state.toolName
+            and state.originalId ~= nil
+            and replacement
+            and replacement.toolName == state.toolName
+            and tonumber(state.originalId) ~= tonumber(state.replaceId)
+        then
+            return true
+        end
+    end
+    return false
+end
+
+function toolSkin.getCurrentSkinId(dataRegistry, baseToolName)
+    local nativeSkins
+    local ok = pcall(function()
+        nativeSkins = dataRegistry and dataRegistry:Get("ToolSkins")
+    end)
+    if not ok or type(nativeSkins) ~= "table" then
+        return nil
+    end
+
+    for _, skinId in pairs(nativeSkins) do
+        local item
+        pcall(function()
+            item = ClientItemService:GetItemFromID(tonumber(skinId))
+        end)
+        local original = item and item:FindFirstChild("Original")
+        local originalModule = original
+            and original:IsA("ObjectValue")
+            and original.Value
+            or nil
+
+        if originalModule and originalModule.Name == baseToolName then
+            if item.Name ~= "Default" then
+                return tonumber(skinId)
+            end
+            return nil
+        end
+    end
+
+    return nil
+end
+
+function toolSkin.getReplacementId(dataRegistry, baseToolModule)
+    if not toolSkin.enabled
+        or not dataRegistry
+        or not baseToolModule
+    then
+        return nil
+    end
+
+    local currentId = toolSkin.getCurrentSkinId(
+        dataRegistry,
+        baseToolModule.Name
+    )
+
+    for index = 1, TOOL_SKIN_SLOT_COUNT do
+        local state = toolSkin.slots[index]
+        if state.toolName == baseToolModule.Name
+            and state.originalId ~= nil
+            and state.replaceId
+        then
+            local matches = state.originalId == 0
+                and currentId == nil
+                or tonumber(state.originalId) == tonumber(currentId)
+
+            if matches then
+                local replacement = toolSkin.getEntry(state.replaceId)
+                if replacement and replacement.toolName == baseToolModule.Name then
+                    return state.replaceId
+                end
+            end
+        end
+    end
+
+    return nil
+end
+
+function toolSkin.installHooks()
+    if toolSkin.hooked then
+        return true
+    end
+
+    local toolProfileFolder = ReplicatedStorage:FindFirstChild("Objects")
+        and ReplicatedStorage.Objects:FindFirstChild("Game")
+        and ReplicatedStorage.Objects.Game:FindFirstChild("ToolProfile")
+    local characterModule = toolProfileFolder
+        and toolProfileFolder:FindFirstChild("CharacterVisuals")
+    local viewmodelModule = toolProfileFolder
+        and toolProfileFolder:FindFirstChild("ViewmodelVisuals")
+
+    if not characterModule or not viewmodelModule then
+        warn("[DeadEye] Tool skin hooks: ToolProfile visual modules missing")
+        return false
+    end
+
+    local characterClass
+    local viewmodelClass
+    local ok, err = pcall(function()
+        characterClass = require(characterModule)
+        viewmodelClass = require(viewmodelModule)
+    end)
+    if not ok
+        or type(characterClass) ~= "table"
+        or type(viewmodelClass) ~= "table"
+        or type(characterClass.GetCharacterInfoFromTool) ~= "function"
+        or type(viewmodelClass.GetViewmodelInfoFromTool) ~= "function"
+    then
+        warn("[DeadEye] Tool skin hooks: modules failed to load: " .. tostring(err))
+        return false
+    end
+
+    local originalCharacter = characterClass.GetCharacterInfoFromTool
+    local originalViewmodel = viewmodelClass.GetViewmodelInfoFromTool
+
+    local function getReplacementVariant(self, baseToolModule)
+        local dataRegistry = self.DataRegistry
+            or (self.Parent and self.Parent.DataRegistry)
+        local replacementId = toolSkin.getReplacementId(dataRegistry, baseToolModule)
+        if not replacementId then
+            return nil
+        end
+
+        local item = ClientItemService:GetItemFromID(replacementId)
+        if not item then
+            return nil
+        end
+
+        local variants = baseToolModule:FindFirstChild("Variants")
+        local variant = variants and variants:FindFirstChild(item.Name)
+        if not variant then
+            return nil
+        end
+
+        return variant
+    end
+
+    local characterHook = function(self, baseToolModule)
+        local variant
+        pcall(function()
+            variant = getReplacementVariant(self, baseToolModule)
+        end)
+
+        local characterVariant = variant
+            and variant:FindFirstChild("Character")
+        if characterVariant and characterVariant:IsA("ModuleScript") then
+            local okRequire, info = pcall(require, characterVariant)
+            if okRequire then
+                return characterVariant, info
+            end
+        end
+
+        return originalCharacter(self, baseToolModule)
+    end
+
+    local viewmodelHook = function(self, baseToolModule)
+        local variant
+        pcall(function()
+            variant = getReplacementVariant(self, baseToolModule)
+        end)
+
+        local characterVariant = variant
+            and variant:FindFirstChild("Character")
+        local viewmodelVariant = variant
+            and variant:FindFirstChild("Viewmodel")
+
+        if characterVariant
+            and characterVariant:IsA("ModuleScript")
+            and viewmodelVariant
+        then
+            local okRequire, info = pcall(require, viewmodelVariant)
+            if okRequire then
+                return viewmodelVariant, info
+            end
+        end
+
+        return originalViewmodel(self, baseToolModule)
+    end
+
+    local patched, patchError = pcall(function()
+        characterClass.GetCharacterInfoFromTool = characterHook
+        viewmodelClass.GetViewmodelInfoFromTool = viewmodelHook
+    end)
+
+    if not patched
+        or characterClass.GetCharacterInfoFromTool ~= characterHook
+        or viewmodelClass.GetViewmodelInfoFromTool ~= viewmodelHook
+    then
+        pcall(function()
+            characterClass.GetCharacterInfoFromTool = originalCharacter
+            viewmodelClass.GetViewmodelInfoFromTool = originalViewmodel
+        end)
+        warn("[DeadEye] Tool skin hooks: assignment failed: " .. tostring(patchError))
+        return false
+    end
+
+    toolSkin.characterClass = characterClass
+    toolSkin.viewmodelClass = viewmodelClass
+    toolSkin.originalCharacterLookup = originalCharacter
+    toolSkin.originalViewmodelLookup = originalViewmodel
+    toolSkin.characterHook = characterHook
+    toolSkin.viewmodelHook = viewmodelHook
+    toolSkin.hooked = true
+
+    return true
+end
+
+function toolSkin.restoreHooks()
+    if not toolSkin.hooked then
+        return
+    end
+
+    pcall(function()
+        if toolSkin.characterClass
+            and toolSkin.characterClass.GetCharacterInfoFromTool == toolSkin.characterHook
+        then
+            toolSkin.characterClass.GetCharacterInfoFromTool = toolSkin.originalCharacterLookup
+        end
+    end)
+    pcall(function()
+        if toolSkin.viewmodelClass
+            and toolSkin.viewmodelClass.GetViewmodelInfoFromTool == toolSkin.viewmodelHook
+        then
+            toolSkin.viewmodelClass.GetViewmodelInfoFromTool = toolSkin.originalViewmodelLookup
+        end
+    end)
+
+    toolSkin.hooked = false
+    toolSkin.characterClass = nil
+    toolSkin.viewmodelClass = nil
+    toolSkin.originalCharacterLookup = nil
+    toolSkin.originalViewmodelLookup = nil
+    toolSkin.characterHook = nil
+    toolSkin.viewmodelHook = nil
+end
+
+function toolSkin.refreshCurrent()
+    local localCharacter
+    local ok = pcall(function()
+        localCharacter = __UI.CharacterService:GetLocalCharacter()
+    end)
+    if not ok or not localCharacter or not localCharacter.ToolProfile then
+        return false
+    end
+
+    local profile = localCharacter.ToolProfile
+    local currentTool
+    pcall(function()
+        currentTool = profile:GetCurrentTool()
+    end)
+    if not currentTool then
+        return false
+    end
+
+    local characterVisuals = profile.CharacterVisuals
+    if characterVisuals and type(characterVisuals.SetTool) == "function" then
+        local charOK, charError = pcall(function()
+            characterVisuals:SetTool(currentTool)
+        end)
+        if not charOK then
+            warn("[DeadEye] Tool skin character refresh failed: " .. tostring(charError))
+        end
+    end
+
+    local viewmodelVisuals = profile.ViewmodelVisuals
+    if viewmodelVisuals and type(viewmodelVisuals.SetTool) == "function" then
+        local viewOK, viewError = pcall(function()
+            viewmodelVisuals:SetTool(currentTool)
+        end)
+        if not viewOK then
+            warn("[DeadEye] Tool skin viewmodel refresh failed: " .. tostring(viewError))
+        end
+    end
+
+    return true
+end
+
+function toolSkin.closePicker()
+    toolSkin.picking = false
+    toolSkin.pickerSide = nil
+    cosmetic.picking = false
+    cosmetic.pickerSide = nil
+    cosmeticPickerPreloaded = false
+    if unusualPicker then
+        unusualPicker.Visible = false
+    end
+end
+
+function toolSkin.select(slotIndex, side, id, name, selectedToolName)
+    local state = toolSkin.slots[slotIndex]
+    if not state then
+        return
+    end
+
+    local numericId = tonumber(id)
+    local family = selectedToolName
+
+    if numericId and numericId ~= 0 then
+        local entry = toolSkin.getEntry(numericId)
+        family = family or (entry and entry.toolName)
+    end
+
+    if side == "Original" then
+        if numericId == nil then
+            state.originalId = nil
+            state.originalName = nil
+            if not state.replaceId then
+                state.toolName = nil
+            else
+                state.toolName = toolSkin.getToolName(state.replaceId) or state.toolName
+            end
+        else
+            if family and state.toolName and family ~= state.toolName then
+                state.replaceId = nil
+                state.replaceName = nil
+            end
+            state.toolName = family or state.toolName
+            state.originalId = numericId
+            state.originalName = numericId == 0 and "EMPTY" or name
+        end
+    elseif side == "Replace" then
+        if numericId == nil then
+            state.replaceId = nil
+            state.replaceName = nil
+            if state.originalId == nil then
+                state.toolName = nil
+            else
+                state.toolName = toolSkin.getToolName(state.originalId) or state.toolName
+            end
+        else
+            if family and state.toolName and family ~= state.toolName then
+                state.originalId = nil
+                state.originalName = nil
+            end
+            state.toolName = family or state.toolName
+            state.replaceId = numericId
+            state.replaceName = name
+        end
+    else
+        return
+    end
+
+    toolSkin.saveState()
+    toolSkin.updateRow(slotIndex)
+    toolSkin.updateStatus()
+    toolSkin.closePicker()
+
+    if toolSkin.enabled then
+        task.spawn(function()
+            pcall(toolSkin.refreshCurrent)
+        end)
+    end
+end
+
+function toolSkin.openPicker(slotIndex, side)
+    local state = toolSkin.slots[slotIndex]
+    if not state then
+        return
+    end
+
+    toolSkin.picking = true
+    cosmetic.picking = false
+    toolSkin.pickerSide = tostring(slotIndex) .. ":" .. side
+    cosmetic.pickerSide = toolSkin.pickerSide
+    toolSkin.pickerList = toolSkin.getPickerList(slotIndex, side)
+
+    unusualPickerTitle.Text = side == "Original"
+        and "Select Original (EMPTY = Default)"
+        or "Select Replacement"
+    unusualPickerSearch.Text = ""
+    cosmeticPickerPreloaded = false
+    cosmetic.rebuildPicker()
+
+    __UI.animatePickerAppear(unusualPicker)
+end
+
+function toolSkin.clearSlot(slotIndex)
+    local state = toolSkin.slots[slotIndex]
+    if not state then
+        return
+    end
+
+    state.toolName = nil
+    state.originalId = nil
+    state.replaceId = nil
+    state.originalName = nil
+    state.replaceName = nil
+
+    toolSkin.saveState()
+    toolSkin.updateRow(slotIndex)
+    toolSkin.updateStatus()
+
+    if toolSkin.enabled then
+        task.spawn(function()
+            pcall(toolSkin.refreshCurrent)
+        end)
+    end
+end
+
+function toolSkin.buildUI()
+    toolSkin.page = Instance.new("ScrollingFrame")
+    toolSkin.page.Name = "ToolSkinPage"
+    toolSkin.page.Size = UDim2.new(1, -92, 1, -56)
+    toolSkin.page.Position = UDim2.new(0, 82, 0, 48)
+    toolSkin.page.BackgroundColor3 = Color3.fromRGB(32, 32, 32)
+    toolSkin.page.BorderSizePixel = 0
+    toolSkin.page.ScrollBarThickness = 6
+    toolSkin.page.CanvasSize = UDim2.new(0, 0, 0, 0)
+    toolSkin.page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    toolSkin.page.ScrollingDirection = Enum.ScrollingDirection.Y
+    toolSkin.page.Visible = false
+    toolSkin.page.Parent = Main
+
+    local pageCorner = Instance.new("UICorner")
+    pageCorner.CornerRadius = UDim.new(0, 9)
+    pageCorner.Parent = toolSkin.page
+
+    local padding = Instance.new("UIPadding")
+    padding.PaddingTop = UDim.new(0, 8)
+    padding.PaddingBottom = UDim.new(0, 8)
+    padding.PaddingLeft = UDim.new(0, 8)
+    padding.PaddingRight = UDim.new(0, 8)
+    padding.Parent = toolSkin.page
+
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 7)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = toolSkin.page
+
+    Toggle.Parent = toolSkin.page
+    Toggle.LayoutOrder = 0
+    Toggle.Visible = false
+
+    toolSkin.pageStatus = Instance.new("TextLabel")
+    toolSkin.pageStatus.Name = "ToolSkinStatus"
+    toolSkin.pageStatus.Size = UDim2.new(1, -4, 0, 18)
+    toolSkin.pageStatus.BackgroundTransparency = 1
+    toolSkin.pageStatus.TextSize = 11
+    toolSkin.pageStatus.Font = Enum.Font.Gotham
+    toolSkin.pageStatus.TextColor3 = Color3.fromRGB(145, 145, 145)
+    toolSkin.pageStatus.TextXAlignment = Enum.TextXAlignment.Left
+    toolSkin.pageStatus.LayoutOrder = 1
+    toolSkin.pageStatus.Parent = toolSkin.page
+
+    for slotIndex = 1, TOOL_SKIN_SLOT_COUNT do
+        local row = Instance.new("Frame")
+        row.Name = "ToolSkinRow_" .. tostring(slotIndex)
+        row.Size = UDim2.new(1, -4, 0, 48)
+        row.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+        row.BorderSizePixel = 0
+        row.LayoutOrder = slotIndex + 1
+        row.Parent = toolSkin.page
+
+        local rowCorner = Instance.new("UICorner")
+        rowCorner.CornerRadius = UDim.new(0, 7)
+        rowCorner.Parent = row
+
+        local family = Instance.new("TextLabel")
+        family.Name = "ToolName"
+        family.Size = UDim2.new(0, 72, 1, 0)
+        family.Position = UDim2.new(0, 7, 0, 0)
+        family.BackgroundTransparency = 1
+        family.Text = "ANY TOOL"
+        family.TextSize = 9
+        family.Font = Enum.Font.GothamBold
+        family.TextColor3 = Color3.fromRGB(175, 185, 198)
+        family.TextTruncate = Enum.TextTruncate.AtEnd
+        family.TextXAlignment = Enum.TextXAlignment.Left
+        family.Parent = row
+
+        local original = Instance.new("TextButton")
+        original.Name = "OriginalButton"
+        original.Size = UDim2.new(0, 92, 0, 32)
+        original.Position = UDim2.new(0, 80, 0.5, -16)
+        original.BackgroundColor3 = Color3.fromRGB(52, 52, 52)
+        original.BorderSizePixel = 0
+        original.Text = "Select"
+        original.TextSize = 10
+        original.Font = Enum.Font.GothamBold
+        original.TextColor3 = Color3.fromRGB(255, 255, 255)
+        original.TextTruncate = Enum.TextTruncate.AtEnd
+        original.Parent = row
+
+        local originalCorner = Instance.new("UICorner")
+        originalCorner.CornerRadius = UDim.new(0, 7)
+        originalCorner.Parent = original
+
+        local arrow = Instance.new("TextLabel")
+        arrow.Name = "Arrow"
+        arrow.Size = UDim2.new(0, 15, 0, 32)
+        arrow.Position = UDim2.new(0, 174, 0.5, -16)
+        arrow.BackgroundTransparency = 1
+        arrow.Text = "→"
+        arrow.TextSize = 16
+        arrow.Font = Enum.Font.GothamBold
+        arrow.TextColor3 = Color3.fromRGB(180, 180, 180)
+        arrow.Parent = row
+
+        local replace = Instance.new("TextButton")
+        replace.Name = "ReplaceButton"
+        replace.Size = UDim2.new(0, 94, 0, 32)
+        replace.Position = UDim2.new(0, 192, 0.5, -16)
+        replace.BackgroundColor3 = Color3.fromRGB(52, 52, 52)
+        replace.BorderSizePixel = 0
+        replace.Text = "Select"
+        replace.TextSize = 10
+        replace.Font = Enum.Font.GothamBold
+        replace.TextColor3 = Color3.fromRGB(255, 255, 255)
+        replace.TextTruncate = Enum.TextTruncate.AtEnd
+        replace.Parent = row
+
+        local replaceCorner = Instance.new("UICorner")
+        replaceCorner.CornerRadius = UDim.new(0, 7)
+        replaceCorner.Parent = replace
+
+        local clear = Instance.new("TextButton")
+        clear.Name = "ClearButton"
+        clear.Size = UDim2.new(0, 38, 0, 32)
+        clear.Position = UDim2.new(1, -45, 0.5, -16)
+        clear.BackgroundColor3 = Color3.fromRGB(52, 52, 52)
+        clear.BorderSizePixel = 0
+        clear.Text = "DEL"
+        clear.TextSize = 9
+        clear.Font = Enum.Font.GothamBold
+        clear.TextColor3 = Color3.fromRGB(230, 230, 230)
+        clear.Parent = row
+
+        local clearCorner = Instance.new("UICorner")
+        clearCorner.CornerRadius = UDim.new(0, 7)
+        clearCorner.Parent = clear
+
+        UnusualFns.addUnusualConnection(original.MouseButton1Click:Connect(function()
+            toolSkin.openPicker(slotIndex, "Original")
+        end))
+        UnusualFns.addUnusualConnection(replace.MouseButton1Click:Connect(function()
+            toolSkin.openPicker(slotIndex, "Replace")
+        end))
+        UnusualFns.addUnusualConnection(clear.MouseButton1Click:Connect(function()
+            toolSkin.clearSlot(slotIndex)
+        end))
+
+        toolSkin.updateRow(slotIndex)
+    end
+
+    toolSkin.updateToggle()
+end
+
+function toolSkin.cleanup()
+    local wasEnabled = toolSkin.enabled
+    toolSkin.enabled = false
+
+    if wasEnabled then
+        pcall(toolSkin.refreshCurrent)
+    end
+
+    toolSkin.restoreHooks()
+    toolSkin.closePicker()
+
+    pcall(function()
+        if toolSkin.page then
+            toolSkin.page:Destroy()
+        end
+    end)
+
+    toolSkin.page = nil
+    toolSkin.pageStatus = nil
+
+    if genv.DEADEYE_TOOL_SKIN_CLEANUP == toolSkin.cleanup then
+        genv.DEADEYE_TOOL_SKIN_CLEANUP = nil
+    end
+end
+
+
+toolSkin.buildList()
+toolSkin.loadState()
+toolSkin.installHooks()
+toolSkin.buildUI()
+toolSkin.updateToggle()
+for index = 1, TOOL_SKIN_SLOT_COUNT do
+    toolSkin.updateRow(index)
+end
+genv.DEADEYE_TOOL_SKIN_CLEANUP = toolSkin.cleanup
+if toolSkin.enabled then
+    task.defer(function()
+        pcall(toolSkin.refreshCurrent)
+    end)
+end
+
 
 --// Current versions are observed through Inventory.Loadout:Observe above.
 --// Keep the old channel listener only if the legacy API was selected.
@@ -25408,6 +26359,25 @@ PickerClose.MouseButton1Click:Connect(
 __UI.__L.addConnection(
     Toggle.MouseButton1Click:Connect(
         function()
+            if currentCategory == "ToolSkins" then
+                if toolSkin.enabled then
+                    toolSkin.enabled = false
+                else
+                    if not toolSkin.hasValidMapping() then
+                        if toolSkin.pageStatus then
+                            toolSkin.pageStatus.Text = "Choose Original (or EMPTY) and Replacement first"
+                        end
+                        return
+                    end
+                    toolSkin.enabled = true
+                end
+                toolSkin.updateToggle()
+                task.spawn(function()
+                    pcall(toolSkin.refreshCurrent)
+                end)
+                return
+            end
+
             if currentCategory == "Cosmetic" then
                 local valid = false
 
@@ -25552,6 +26522,7 @@ setMainMinimized = function(state)
             unusualStatus.Visible = false
             others.page.Visible = false
             cosmetic.page.Visible = false
+            toolSkin.page.Visible = false
             otherFeatures.page.Visible = false
         end)
         Minimize.Text = "+"
@@ -25596,6 +26567,7 @@ setMainMinimized = function(state)
             unusualStatus.Visible = false
             others.page.Visible = false
             cosmetic.page.Visible = false
+            toolSkin.page.Visible = false
             otherFeatures.page.Visible = false
             unusualPicker.Visible = false
 
@@ -25622,6 +26594,15 @@ setMainMinimized = function(state)
                 SlotsScroll.Visible = false
                 cosmetic.page.Visible = true
                 cosmetic.updateToggle()
+
+            elseif currentCategory == "ToolSkins" then
+                Status.Visible = false
+                Toggle.Visible = true
+                Toggle.Parent = toolSkin.page
+                Toggle.LayoutOrder = 0
+                SlotsScroll.Visible = false
+                toolSkin.page.Visible = true
+                toolSkin.updateToggle()
 
             elseif currentCategory == "Others" then
                 Status.Visible = false
@@ -26216,6 +27197,9 @@ __UI.__L.cleanup = function()
 
     --// Stop every active loop before doing any cleanup that may yield.
     cleaned = true
+    pcall(function()
+        toolSkin.cleanup()
+    end)
     genv.EMOTE_SWAPPER_RUNNING = false
     genv.DEADEYE_MAIN_RUNNING = false
     genv.DEADEYE_UNUSUAL_POV_RUNNING = false
