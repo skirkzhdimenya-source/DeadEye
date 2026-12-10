@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.292
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.293
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
