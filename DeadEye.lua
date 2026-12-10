@@ -28184,7 +28184,7 @@ __UI.__L.addConnection(
                 return
             end
             NativeWheel.sync()
-            toolSkin.refreshItemVisualWheels()
+            pcall(toolSkin.refreshItemVisualWheels)
             EmoteRuntime.checkState()
         end
     )
