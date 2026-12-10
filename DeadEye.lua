@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.289
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.290
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.289"
+local SCRIPT_VERSION = "1.290"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -24050,79 +24050,49 @@ function toolSkin.getToolName(id)
     return entry and entry.toolName or nil
 end
 
-function toolSkin.createSkinPreview(data, viewport)
-    if type(data) ~= "table" or not viewport then
-        return false
-    end
-
-    local service = __UI.ClientItemService
-    if not service or type(service.CreateViewport) ~= "function" then
-        warn("[DeadEye] Tool skin preview: ClientItemService.CreateViewport missing")
-        return false
-    end
-
-    local itemModule = data.module
-    if not itemModule then
-        warn("[DeadEye] Tool skin preview: item module missing for ID " .. tostring(data.id))
-        return false
-    end
-
-    local targetViewport = viewport
-    local itemName = tostring(data.name or data.id)
-
-    --// ClientItemService is game-owned code. Calling it from the picker
-    --// callback can strip gethui/Plugin capability from that same thread.
-    --// Keep the game call isolated; the picker thread must continue building
-    --// its UI after this function returns.
-    local scheduled = pcall(function()
-        task.spawn(function()
-            local hasParent = false
-            pcall(function()
-                hasParent = targetViewport.Parent ~= nil
-            end)
-            if not hasParent then
-                return
-            end
-
-            local ok, err = pcall(function()
-                service:CreateViewport(itemModule, targetViewport)
-            end)
-
-            if not ok then
-                warn("[DeadEye] Tool skin preview creation failed for "
-                    .. itemName .. ": " .. tostring(err))
-            end
-        end)
-    end)
-
-    return scheduled
-end
-
-function toolSkin.createDefaultPreview(toolName, viewport)
-    if type(toolName) ~= "string" or not viewport then
+function toolSkin.createToolVariantPreview(toolName, variantName, viewport)
+    if type(toolName) ~= "string"
+        or type(variantName) ~= "string"
+        or not viewport
+    then
         return false
     end
 
     local source
-    local ok = pcall(function()
+    local lookupOK = pcall(function()
         local tools = ReplicatedStorage:FindFirstChild("Tools")
         local tool = tools and tools:FindFirstChild(toolName)
         local variants = tool and tool:FindFirstChild("Variants")
-        local defaultVariant = variants and variants:FindFirstChild("Default")
-        local character = defaultVariant and defaultVariant:FindFirstChild("Character")
-        source = character and character:FindFirstChild("Tool")
+        local variant = variants and variants:FindFirstChild(variantName)
+        local character = variant and variant:FindFirstChild("Character")
+
+        --// Tool variants store the actual preview model at Character.Tool.
+        --// Some variants use a ModuleScript for Character and inherit the
+        --// default model, so only use the default model as a visual fallback.
+        if character and character:IsA("Folder") then
+            source = character:FindFirstChild("Tool")
+        end
+
+        if not source then
+            local defaultVariant = variants and variants:FindFirstChild("Default")
+            local defaultCharacter = defaultVariant
+                and defaultVariant:FindFirstChild("Character")
+            source = defaultCharacter and defaultCharacter:FindFirstChild("Tool")
+        end
     end)
 
-    if not ok or not source or not source:IsA("Model") then
+    if not lookupOK or not source or not source:IsA("Model") then
+        warn("[DeadEye] Tool skin preview model missing: "
+            .. toolName .. "/" .. variantName)
         return false
     end
 
     local model
-    local created = pcall(function()
+    local cloneOK, cloneError = pcall(function()
         model = source:Clone()
         local handle = model:FindFirstChild("Handle", true)
         if not handle or not handle:IsA("BasePart") then
-            error("Default tool has no Handle")
+            error("Tool model has no BasePart Handle")
         end
 
         model.PrimaryPart = handle
@@ -24140,10 +24110,12 @@ function toolSkin.createDefaultPreview(toolName, viewport)
         end
     end)
 
-    if not created or not model then
+    if not cloneOK or not model then
         if model then
             pcall(function() model:Destroy() end)
         end
+        warn("[DeadEye] Tool skin preview clone failed for "
+            .. toolName .. "/" .. variantName .. ": " .. tostring(cloneError))
         return false
     end
 
@@ -24153,29 +24125,65 @@ function toolSkin.createDefaultPreview(toolName, viewport)
         boundsCFrame, boundsSize = model:GetBoundingBox()
     end)
     if not boundsOK or not boundsCFrame or not boundsSize then
-        model:Destroy()
+        pcall(function() model:Destroy() end)
         return false
     end
 
-    local worldModel = Instance.new("WorldModel")
-    local camera = Instance.new("Camera")
-    local fieldOfView = 35
-    local distance = math.max(boundsSize.Magnitude, 1)
-        / (2 * math.tan(math.rad(fieldOfView / 2))) * 1.2
-    local direction = Vector3.new(1.6, 1, 1.8).Unit
+    local worldModel
+    local camera
+    local viewportOK, viewportError = pcall(function()
+        for _, child in ipairs(viewport:GetChildren()) do
+            child:Destroy()
+        end
 
-    camera.FieldOfView = fieldOfView
-    camera.CFrame = CFrame.lookAt(
-        boundsCFrame.Position + direction * distance,
-        boundsCFrame.Position
-    )
+        worldModel = Instance.new("WorldModel")
+        camera = Instance.new("Camera")
 
-    model.Parent = worldModel
-    worldModel.Parent = viewport
-    camera.Parent = worldModel
-    viewport.CurrentCamera = camera
+        local fieldOfView = 35
+        local distance = math.max(boundsSize.Magnitude, 1)
+            / (2 * math.tan(math.rad(fieldOfView / 2))) * 1.2
+        local direction = Vector3.new(1.6, 1, 1.8).Unit
+
+        camera.FieldOfView = fieldOfView
+        camera.CFrame = CFrame.lookAt(
+            boundsCFrame.Position + direction * distance,
+            boundsCFrame.Position
+        )
+
+        model.Parent = worldModel
+        worldModel.Parent = viewport
+        camera.Parent = worldModel
+        viewport.CurrentCamera = camera
+    end)
+
+    if not viewportOK then
+        pcall(function() model:Destroy() end)
+        pcall(function()
+            if worldModel then worldModel:Destroy() end
+            if camera then camera:Destroy() end
+        end)
+        warn("[DeadEye] Tool skin preview viewport failed for "
+            .. toolName .. "/" .. variantName .. ": " .. tostring(viewportError))
+        return false
+    end
 
     return true
+end
+
+function toolSkin.createSkinPreview(data, viewport)
+    if type(data) ~= "table" or not viewport then
+        return false
+    end
+
+    return toolSkin.createToolVariantPreview(
+        tostring(data.toolName or ""),
+        tostring(data.name or ""),
+        viewport
+    )
+end
+
+function toolSkin.createDefaultPreview(toolName, viewport)
+    return toolSkin.createToolVariantPreview(toolName, "Default", viewport)
 end
 
 function toolSkin.buildList()
