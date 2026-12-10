@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.284
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.285
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.284"
+local SCRIPT_VERSION = "1.285"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -1464,7 +1464,13 @@ local cosmetic = {
     }
 }
 
-local TOOL_SKIN_SLOT_COUNT = 4
+local TOOL_SKIN_SLOT_TOOLS = {
+    "Flashlight",
+    "Timer",
+    "Floodlight",
+    "Lantern"
+}
+local TOOL_SKIN_SLOT_COUNT = #TOOL_SKIN_SLOT_TOOLS
 local toolSkin = {
     slots = {},
     list = {},
@@ -1486,7 +1492,7 @@ local toolSkin = {
 }
 for index = 1, TOOL_SKIN_SLOT_COUNT do
     toolSkin.slots[index] = {
-        toolName = nil,
+        toolName = TOOL_SKIN_SLOT_TOOLS[index],
         originalId = nil,
         replaceId = nil,
         originalName = nil,
@@ -23980,59 +23986,68 @@ function toolSkin.buildList()
     end
 
     local all
-    local ok = pcall(function()
+    local ok, err = pcall(function()
         all = Registry.GetAll()
     end)
     if not ok or type(all) ~= "table" then
-        warn("[DeadEye] Tool skin list: Registry.GetAll failed")
+        warn("[DeadEye] Tool skin list: Registry.GetAll failed: " .. tostring(err))
         return
     end
 
-    local seenIds = {}
-    local seenTools = {}
+    local allowedTools = {}
+    for _, toolName in ipairs(TOOL_SKIN_SLOT_TOOLS) do
+        allowedTools[toolName] = true
+    end
 
+    local seenIds = {}
     for id, data in pairs(all) do
         local numericId = tonumber(id)
         local itemModule = data and data.Module
 
         if numericId and itemModule and not seenIds[numericId] then
-            local original = itemModule:FindFirstChild("Original")
-            local baseModule = original
-                and original:IsA("ObjectValue")
-                and original.Value
-                or nil
-            local baseToolName = baseModule and baseModule.Name
-            local baseTool = baseToolName
-                and toolsFolder:FindFirstChild(baseToolName)
-                or nil
-            local variants = baseTool and baseTool:FindFirstChild("Variants")
-            local variant = variants
-                and variants:FindFirstChild(itemModule.Name)
-                or nil
-            local characterVariant = variant
-                and variant:FindFirstChild("Character")
-                or nil
-            local viewmodelVariant = variant
-                and variant:FindFirstChild("Viewmodel")
-                or nil
+            local itemOK, entry = pcall(function()
+                local original = itemModule:FindFirstChild("Original")
+                local baseModule = original
+                    and original:IsA("ObjectValue")
+                    and original.Value
+                    or nil
+                local baseToolName = baseModule and baseModule.Name
 
-            if baseTool
-                and characterVariant
-                and viewmodelVariant
-            then
-                seenIds[numericId] = true
-                table.insert(toolSkin.list, {
+                if not baseToolName or not allowedTools[baseToolName] then
+                    return nil
+                end
+
+                local baseTool = toolsFolder:FindFirstChild(baseToolName)
+                local variants = baseTool and baseTool:FindFirstChild("Variants")
+                local variant = variants and variants:FindFirstChild(itemModule.Name)
+                local characterVariant = variant and variant:FindFirstChild("Character")
+                local viewmodelVariant = variant and variant:FindFirstChild("Viewmodel")
+
+                if not characterVariant
+                    or not characterVariant:IsA("ModuleScript")
+                    or not viewmodelVariant
+                    or not viewmodelVariant:IsA("ModuleScript")
+                then
+                    return nil
+                end
+
+                return {
                     id = numericId,
                     name = itemModule.Name,
                     toolName = baseToolName,
                     module = itemModule
-                })
-                if not seenTools[baseToolName] then
-                    seenTools[baseToolName] = true
-                    table.insert(toolSkin.toolNames, baseToolName)
-                end
+                }
+            end)
+
+            if itemOK and entry then
+                seenIds[numericId] = true
+                table.insert(toolSkin.list, entry)
             end
         end
+    end
+
+    for _, toolName in ipairs(TOOL_SKIN_SLOT_TOOLS) do
+        table.insert(toolSkin.toolNames, toolName)
     end
 
     table.sort(toolSkin.list, function(a, b)
@@ -24041,14 +24056,20 @@ function toolSkin.buildList()
         end
         return a.toolName < b.toolName
     end)
-    table.sort(toolSkin.toolNames)
 
-    if #toolSkin.list == 0 then
-        warn("[DeadEye] Tool skin list: no compatible item variants found")
-    else
-        warn("[DeadEye] Tool skin variants loaded: " .. tostring(#toolSkin.list)
-            .. " across " .. tostring(#toolSkin.toolNames) .. " tools")
+    local counts = {}
+    for _, toolName in ipairs(TOOL_SKIN_SLOT_TOOLS) do
+        counts[toolName] = 0
     end
+    for _, entry in ipairs(toolSkin.list) do
+        counts[entry.toolName] = (counts[entry.toolName] or 0) + 1
+    end
+
+    warn("[DeadEye] Tool skin variants loaded: " .. tostring(#toolSkin.list)
+        .. " | Flashlight=" .. tostring(counts.Flashlight or 0)
+        .. " Timer=" .. tostring(counts.Timer or 0)
+        .. " Floodlight=" .. tostring(counts.Floodlight or 0)
+        .. " Lantern=" .. tostring(counts.Lantern or 0))
 end
 
 function toolSkin.loadState()
@@ -24058,30 +24079,37 @@ function toolSkin.loadState()
 
     for index = 1, TOOL_SKIN_SLOT_COUNT do
         local state = toolSkin.slots[index]
+        local family = TOOL_SKIN_SLOT_TOOLS[index]
         local savedSlot = saved["slot" .. tostring(index)]
 
+        state.toolName = family
+        state.originalId = nil
+        state.replaceId = nil
+        state.originalName = nil
+        state.replaceName = nil
+
         if type(savedSlot) == "table" then
-            local toolName = type(savedSlot.toolName) == "string"
-                and savedSlot.toolName
-                or nil
             local originalId = tonumber(savedSlot.originalId)
             local replaceId = tonumber(savedSlot.replaceId)
 
-            if originalId ~= nil then
-                state.originalId = originalId
-                state.originalName = originalId == 0
-                    and "EMPTY"
-                    or toolSkin.getName(originalId)
+            if originalId == 0 then
+                state.originalId = 0
+                state.originalName = "EMPTY"
+            elseif originalId then
+                local originalEntry = toolSkin.getEntry(originalId)
+                if originalEntry and originalEntry.toolName == family then
+                    state.originalId = originalId
+                    state.originalName = originalEntry.name
+                end
             end
 
             if replaceId and replaceId ~= 0 then
-                state.replaceId = replaceId
-                state.replaceName = toolSkin.getName(replaceId)
+                local replaceEntry = toolSkin.getEntry(replaceId)
+                if replaceEntry and replaceEntry.toolName == family then
+                    state.replaceId = replaceId
+                    state.replaceName = replaceEntry.name
+                end
             end
-
-            state.toolName = toolName
-                or toolSkin.getToolName(state.originalId)
-                or toolSkin.getToolName(state.replaceId)
         end
     end
 end
@@ -24101,32 +24129,23 @@ function toolSkin.saveState()
 end
 
 function toolSkin.getPickerList(slotIndex, side)
-    local state = toolSkin.slots[slotIndex]
     local result = {}
-    local family = state and state.toolName
+    local family = TOOL_SKIN_SLOT_TOOLS[slotIndex]
+    if not family then
+        return result
+    end
 
     if side == "Original" then
-        if family then
-            table.insert(result, {
-                id = 0,
-                name = "EMPTY",
-                toolName = family,
-                isEmpty = true
-            })
-        else
-            for _, toolName in ipairs(toolSkin.toolNames) do
-                table.insert(result, {
-                    id = 0,
-                    name = "EMPTY • " .. toolName,
-                    toolName = toolName,
-                    isEmpty = true
-                })
-            end
-        end
+        table.insert(result, {
+            id = 0,
+            name = "EMPTY",
+            toolName = family,
+            isEmpty = true
+        })
     end
 
     for _, entry in ipairs(toolSkin.list) do
-        if not family or entry.toolName == family then
+        if entry.toolName == family then
             table.insert(result, entry)
         end
     end
@@ -24147,7 +24166,7 @@ function toolSkin.updateRow(slotIndex)
     local replace = row:FindFirstChild("ReplaceButton")
 
     if family then
-        family.Text = state.toolName or "ANY TOOL"
+        family.Text = TOOL_SKIN_SLOT_TOOLS[slotIndex] or state.toolName or "UNKNOWN"
     end
     if original then
         original.Text = state.originalId == 0
@@ -24199,11 +24218,11 @@ end
 function toolSkin.hasValidMapping()
     for index = 1, TOOL_SKIN_SLOT_COUNT do
         local state = toolSkin.slots[index]
+        local family = TOOL_SKIN_SLOT_TOOLS[index]
         local replacement = toolSkin.getEntry(state.replaceId)
-        if state.toolName
-            and state.originalId ~= nil
+        if state.originalId ~= nil
             and replacement
-            and replacement.toolName == state.toolName
+            and replacement.toolName == family
             and tonumber(state.originalId) ~= tonumber(state.replaceId)
         then
             return true
@@ -24224,7 +24243,7 @@ function toolSkin.getCurrentSkinId(dataRegistry, baseToolName)
     for _, skinId in pairs(nativeSkins) do
         local item
         pcall(function()
-            item = ClientItemService:GetItemFromID(tonumber(skinId))
+            item = __UI.ClientItemService:GetItemFromID(tonumber(skinId))
         end)
         local original = item and item:FindFirstChild("Original")
         local originalModule = original
@@ -24323,7 +24342,7 @@ function toolSkin.installHooks()
             return nil
         end
 
-        local item = ClientItemService:GetItemFromID(replacementId)
+        local item = __UI.ClientItemService:GetItemFromID(replacementId)
         if not item then
             return nil
         end
@@ -24361,15 +24380,10 @@ function toolSkin.installHooks()
             variant = getReplacementVariant(self, baseToolModule)
         end)
 
-        local characterVariant = variant
-            and variant:FindFirstChild("Character")
         local viewmodelVariant = variant
             and variant:FindFirstChild("Viewmodel")
 
-        if characterVariant
-            and characterVariant:IsA("ModuleScript")
-            and viewmodelVariant
-        then
+        if viewmodelVariant and viewmodelVariant:IsA("ModuleScript") then
             local okRequire, info = pcall(require, viewmodelVariant)
             if okRequire then
                 return viewmodelVariant, info
@@ -24490,53 +24504,47 @@ end
 
 function toolSkin.select(slotIndex, side, id, name, selectedToolName)
     local state = toolSkin.slots[slotIndex]
-    if not state then
+    local family = TOOL_SKIN_SLOT_TOOLS[slotIndex]
+    if not state or not family then
         return
     end
 
     local numericId = tonumber(id)
-    local family = selectedToolName
+    local entry = numericId and numericId ~= 0
+        and toolSkin.getEntry(numericId)
+        or nil
 
-    if numericId and numericId ~= 0 then
-        local entry = toolSkin.getEntry(numericId)
-        family = family or (entry and entry.toolName)
+    if selectedToolName and selectedToolName ~= family then
+        return
     end
+    if numericId and numericId ~= 0
+        and (not entry or entry.toolName ~= family)
+    then
+        return
+    end
+
+    state.toolName = family
 
     if side == "Original" then
         if numericId == nil then
             state.originalId = nil
             state.originalName = nil
-            if not state.replaceId then
-                state.toolName = nil
-            else
-                state.toolName = toolSkin.getToolName(state.replaceId) or state.toolName
-            end
+        elseif numericId == 0 then
+            state.originalId = 0
+            state.originalName = "EMPTY"
         else
-            if family and state.toolName and family ~= state.toolName then
-                state.replaceId = nil
-                state.replaceName = nil
-            end
-            state.toolName = family or state.toolName
             state.originalId = numericId
-            state.originalName = numericId == 0 and "EMPTY" or name
+            state.originalName = entry.name
         end
     elseif side == "Replace" then
         if numericId == nil then
             state.replaceId = nil
             state.replaceName = nil
-            if state.originalId == nil then
-                state.toolName = nil
-            else
-                state.toolName = toolSkin.getToolName(state.originalId) or state.toolName
-            end
+        elseif numericId == 0 or not entry then
+            return
         else
-            if family and state.toolName and family ~= state.toolName then
-                state.originalId = nil
-                state.originalName = nil
-            end
-            state.toolName = family or state.toolName
             state.replaceId = numericId
-            state.replaceName = name
+            state.replaceName = entry.name
         end
     else
         return
@@ -24582,7 +24590,7 @@ function toolSkin.clearSlot(slotIndex)
         return
     end
 
-    state.toolName = nil
+    state.toolName = TOOL_SKIN_SLOT_TOOLS[slotIndex]
     state.originalId = nil
     state.replaceId = nil
     state.originalName = nil
@@ -26365,6 +26373,12 @@ __UI.__L.addConnection(
                     if not toolSkin.hasValidMapping() then
                         if toolSkin.pageStatus then
                             toolSkin.pageStatus.Text = "Choose Original (or EMPTY) and Replacement first"
+                        end
+                        return
+                    end
+                    if not toolSkin.installHooks() then
+                        if toolSkin.pageStatus then
+                            toolSkin.pageStatus.Text = "ToolProfile skin hooks could not be installed"
                         end
                         return
                     end
