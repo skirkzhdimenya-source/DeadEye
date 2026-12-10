@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.287
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.288
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.287"
+local SCRIPT_VERSION = "1.288"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -3849,9 +3849,12 @@ function cosmetic.rebuildPicker()
             --// contains a WorldModel, so use CanvasGroup as the rounded
             --// render mask for the entire card.
             local cardGroup = Instance.new(
-                    "CanvasGroup"
+                    toolSkin.picking and "Frame" or "CanvasGroup"
                 )
-            cardGroup.Name = "CosmeticCard"
+            cardGroup.Name = toolSkin.picking
+                and "ToolSkinCard"
+                or "CosmeticCard"
+            cardGroup.ClipsDescendants = true
             cardGroup.Size = UDim2.new(
                     1,
                     0,
