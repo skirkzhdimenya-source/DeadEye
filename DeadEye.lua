@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.301"
+local SCRIPT_VERSION = "1.302"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -25427,7 +25427,7 @@ function toolSkin.installDeployableHooks()
                 local buildHook = function(self, model, baseId, skinId, upgrades, owner)
                     local replacementSkinId = skinId
 
-                    if toolSkin.enabled then
+                    if toolSkin.enabled and owner == LocalPlayer.Name then
                         local baseEntry
                         pcall(function()
                             baseEntry = Registry.TryGetById(tonumber(baseId))
@@ -25498,7 +25498,16 @@ function toolSkin.installDeployableHooks()
             then
                 local originalSetPlacingVisual = buildClass.SetPlacingVisual
                 local placingVisualHook = function(self, baseModule)
+                    local localCharacter
+                    local isLocalCharacter = false
+                    pcall(function()
+                        localCharacter = __UI.CharacterService:GetLocalCharacter()
+                        isLocalCharacter = localCharacter ~= nil
+                            and localCharacter.Model == self.Character
+                    end)
+
                     if toolSkin.enabled
+                        and isLocalCharacter
                         and baseModule
                         and toolSkin.familyKinds[baseModule.Name] == "Deployable"
                     then
@@ -25631,6 +25640,12 @@ function toolSkin.installHooks()
     local originalViewmodel = viewmodelClass.GetViewmodelInfoFromTool
 
     local function getReplacementVariant(self, baseToolModule)
+        local toolProfile = self and self.Parent
+        local characterContext = toolProfile and toolProfile.Parent
+        if not characterContext or characterContext.Local ~= true then
+            return nil
+        end
+
         local dataRegistry = self.DataRegistry
             or (self.Parent and self.Parent.DataRegistry)
         local replacementId = toolSkin.getReplacementId(dataRegistry, baseToolModule)
