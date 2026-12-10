@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.283
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.284
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -1464,7 +1464,6 @@ local cosmetic = {
     }
 }
 
-__UI.__L.normalizeUnusualIconKey = function(value)
 local TOOL_SKIN_SLOT_COUNT = 4
 local toolSkin = {
     slots = {},
@@ -1495,7 +1494,7 @@ for index = 1, TOOL_SKIN_SLOT_COUNT do
     }
 end
 
-
+__UI.__L.normalizeUnusualIconKey = function(value)
     value = tostring(value or "")
     value = string.lower(value)
     value = string.gsub(value, "[^%w]", "")
