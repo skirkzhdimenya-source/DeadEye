@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.298
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.299
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.298"
+local SCRIPT_VERSION = "1.299"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -1502,7 +1502,11 @@ local toolSkin = {
     placingHooked = false,
     buildTaskClass = nil,
     originalSetPlacingVisual = nil,
-    setPlacingVisualHook = nil
+    setPlacingVisualHook = nil,
+    itemPreviewHooked = false,
+    itemPreviewService = nil,
+    itemPreviewOriginals = {},
+    itemPreviewWrappers = {}
 }
 for index = 1, TOOL_SKIN_SLOT_COUNT do
     toolSkin.slots[index] = {
@@ -24811,6 +24815,210 @@ function toolSkin.getReplacementId(dataRegistry, baseToolModule)
     )
 end
 
+function toolSkin.getPreviewReplacementModule(itemModule)
+    if not itemModule then
+        return nil
+    end
+
+    if enabled then
+        local emoteId
+        pcall(function()
+            emoteId = tonumber(itemModule:GetAttribute("ID"))
+        end)
+
+        local emoteSlot = emoteId and getSlotByOriginalId(emoteId)
+        if emoteSlot and emoteSlot.replaceId then
+            local replacementEmote = prepareReplaceModule(emoteSlot.replaceId)
+            if replacementEmote then
+                return replacementEmote
+            end
+        end
+    end
+
+    if not toolSkin.enabled then
+        return nil
+    end
+
+    local originalModule
+    local itemId
+    local itemName
+    pcall(function()
+        itemId = tonumber(itemModule:GetAttribute("ID"))
+        itemName = itemModule.Name
+
+        local original = itemModule:FindFirstChild("Original")
+        if original and original:IsA("ObjectValue") then
+            originalModule = original.Value
+        end
+    end)
+
+    local baseModule = originalModule or itemModule
+    local familyName = baseModule and baseModule.Name
+    if not familyName or toolSkin.familyKinds[familyName] ~= "Deployable" then
+        return nil
+    end
+
+    local currentId
+    if originalModule then
+        if itemName ~= "Default" then
+            currentId = itemId
+        end
+    else
+        local localCharacter
+        pcall(function()
+            localCharacter = __UI.CharacterService:GetLocalCharacter()
+        end)
+
+        local registries = {}
+        if localCharacter and localCharacter.DataRegistry then
+            table.insert(registries, localCharacter.DataRegistry)
+        end
+        if localCharacter
+            and localCharacter.ToolProfile
+            and localCharacter.ToolProfile.DataRegistry
+        then
+            table.insert(registries, localCharacter.ToolProfile.DataRegistry)
+        end
+
+        for _, dataRegistry in ipairs(registries) do
+            local ok, skinId = pcall(function()
+                return toolSkin.getCurrentSkinId(dataRegistry, familyName)
+            end)
+            if ok and skinId ~= nil then
+                currentId = skinId
+                break
+            end
+        end
+    end
+
+    local replacementId = toolSkin.getReplacementIdForCurrentSkin(
+        familyName,
+        currentId,
+        "Deployable"
+    )
+    local replacement = replacementId and toolSkin.getEntry(replacementId)
+    if replacement and replacement.module and replacement.module ~= itemModule then
+        return replacement.module
+    end
+
+    return nil
+end
+
+function toolSkin.installItemPreviewHooks()
+    local service = __UI and __UI.ClientItemService
+    if not service or toolSkin.itemPreviewHooked then
+        return toolSkin.itemPreviewHooked
+    end
+
+    local originals = {}
+    local wrappers = {}
+
+    local function makeModuleHook(methodName, original)
+        return function(self, itemModule, ...)
+            local replacement
+            pcall(function()
+                replacement = toolSkin.getPreviewReplacementModule(itemModule)
+            end)
+
+            if replacement and replacement ~= itemModule then
+                local args = table.pack(...)
+                local call = table.pack(pcall(function()
+                    return original(
+                        self,
+                        replacement,
+                        table.unpack(args, 1, args.n)
+                    )
+                end))
+
+                if call[1] then
+                    return table.unpack(call, 2, call.n)
+                end
+            end
+
+            return original(self, itemModule, ...)
+        end
+    end
+
+    for _, methodName in ipairs({
+        "CreateViewport",
+        "GetVisualModel",
+        "SetIcon",
+        "GetName"
+    }) do
+        local original = service[methodName]
+        if type(original) == "function" then
+            local wrapper = makeModuleHook(methodName, original)
+            local patched = pcall(function()
+                service[methodName] = wrapper
+            end)
+
+            if patched and service[methodName] == wrapper then
+                originals[methodName] = original
+                wrappers[methodName] = wrapper
+            end
+        end
+    end
+
+    local originalGetItemNameFromID = service.GetItemNameFromID
+    if type(originalGetItemNameFromID) == "function" then
+        local wrapper = function(self, itemId, ...)
+            local itemModule
+            pcall(function()
+                itemModule = service:GetItemFromID(tonumber(itemId))
+            end)
+
+            local replacement
+            if itemModule then
+                pcall(function()
+                    replacement = toolSkin.getPreviewReplacementModule(itemModule)
+                end)
+            end
+
+            local replacementId
+            if replacement then
+                pcall(function()
+                    replacementId = tonumber(replacement:GetAttribute("ID"))
+                end)
+            end
+
+            if replacementId then
+                local args = table.pack(...)
+                local call = table.pack(pcall(function()
+                    return originalGetItemNameFromID(
+                        self,
+                        replacementId,
+                        table.unpack(args, 1, args.n)
+                    )
+                end))
+                if call[1] then
+                    return table.unpack(call, 2, call.n)
+                end
+            end
+
+            return originalGetItemNameFromID(self, itemId, ...)
+        end
+
+        local patched = pcall(function()
+            service.GetItemNameFromID = wrapper
+        end)
+        if patched and service.GetItemNameFromID == wrapper then
+            originals.GetItemNameFromID = originalGetItemNameFromID
+            wrappers.GetItemNameFromID = wrapper
+        end
+    end
+
+    toolSkin.itemPreviewService = service
+    toolSkin.itemPreviewOriginals = originals
+    toolSkin.itemPreviewWrappers = wrappers
+    toolSkin.itemPreviewHooked = next(wrappers) ~= nil
+
+    if not toolSkin.itemPreviewHooked then
+        warn("[DeadEye] Native item preview hooks could not be installed")
+    end
+
+    return toolSkin.itemPreviewHooked
+end
+
 function toolSkin.installDeployableHooks()
     local installed = false
 
@@ -24996,6 +25204,8 @@ function toolSkin.installDeployableHooks()
 end
 
 function toolSkin.installHooks()
+    toolSkin.installItemPreviewHooks()
+
     if toolSkin.hooked then
         toolSkin.installDeployableHooks()
         return true
@@ -25145,9 +25355,29 @@ function toolSkin.installHooks()
 end
 
 function toolSkin.restoreHooks()
-    if not toolSkin.hooked then
+    if not toolSkin.hooked
+        and not toolSkin.itemPreviewHooked
+        and not toolSkin.deployableHooked
+        and not toolSkin.placingHooked
+    then
         return
     end
+
+    if toolSkin.itemPreviewService then
+        for methodName, wrapper in pairs(toolSkin.itemPreviewWrappers or {}) do
+            pcall(function()
+                if toolSkin.itemPreviewService[methodName] == wrapper then
+                    toolSkin.itemPreviewService[methodName] =
+                        toolSkin.itemPreviewOriginals[methodName]
+                end
+            end)
+        end
+    end
+
+    toolSkin.itemPreviewHooked = false
+    toolSkin.itemPreviewService = nil
+    toolSkin.itemPreviewOriginals = {}
+    toolSkin.itemPreviewWrappers = {}
 
     pcall(function()
         if toolSkin.characterClass
