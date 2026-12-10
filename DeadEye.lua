@@ -4044,6 +4044,7 @@ function cosmetic.rebuildPicker()
                 cosmeticPreviewCache[data.id] = preview
             end
             end
+            end
 
             local glass = Instance.new(
                     "Frame"
