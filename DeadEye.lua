@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.293
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.294
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.293"
+local SCRIPT_VERSION = "1.294"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -24187,79 +24187,43 @@ function toolSkin.createDeployablePreview(itemModule, viewport)
         return false
     end
 
-    local model
-    local cloneOK, cloneError = pcall(function()
-        model = __UI.ClientItemService:GetVisualModel(itemModule)
-        if not model or not model:IsA("Model") then
-            error("ClientItemService did not return a Model")
-        end
-
-        for _, descendant in ipairs(model:GetDescendants()) do
-            if descendant:IsA("Script") or descendant:IsA("LocalScript") then
-                descendant:Destroy()
-            elseif descendant:IsA("BasePart") then
-                descendant.Anchored = true
-                descendant.CanCollide = false
-                descendant.CanQuery = false
-                descendant.CanTouch = false
-            end
-        end
-    end)
-
-    if not cloneOK or not model then
-        if model then
-            pcall(function() model:Destroy() end)
-        end
-        warn("[DeadEye] Deployable preview clone failed for "
-            .. tostring(itemModule.Name) .. ": " .. tostring(cloneError))
+    local clientItemService = __UI and __UI.ClientItemService
+    if not clientItemService
+        or type(clientItemService.CreateViewport) ~= "function"
+        or type(clientItemService.ClearViewport) ~= "function"
+    then
+        warn("[DeadEye] Native item viewport methods are unavailable")
         return false
     end
 
-    local boundsCFrame
-    local boundsSize
-    local boundsOK = pcall(function()
-        boundsCFrame, boundsSize = model:GetBoundingBox()
-    end)
-    if not boundsOK or not boundsCFrame or not boundsSize then
-        pcall(function() model:Destroy() end)
-        return false
-    end
-
-    local worldModel
-    local camera
-    local viewportOK, viewportError = pcall(function()
-        for _, child in ipairs(viewport:GetChildren()) do
-            child:Destroy()
-        end
-
-        worldModel = Instance.new("WorldModel")
-        camera = Instance.new("Camera")
-
-        local fieldOfView = 35
-        local distance = math.max(boundsSize.Magnitude, 1)
-            / (2 * math.tan(math.rad(fieldOfView / 2))) * 1.25
-        local direction = Vector3.new(1.6, 1, 1.8).Unit
-
-        camera.FieldOfView = fieldOfView
-        camera.CFrame = CFrame.lookAt(
-            boundsCFrame.Position + direction * distance,
-            boundsCFrame.Position
-        )
-
-        model.Parent = worldModel
-        worldModel.Parent = viewport
-        camera.Parent = worldModel
-        viewport.CurrentCamera = camera
+    local created, createError = pcall(function()
+        clientItemService:ClearViewport(viewport)
+        clientItemService:CreateViewport(itemModule, viewport)
     end)
 
-    if not viewportOK then
-        pcall(function() model:Destroy() end)
+    if not created then
         pcall(function()
-            if worldModel then worldModel:Destroy() end
-            if camera then camera:Destroy() end
+            clientItemService:ClearViewport(viewport)
         end)
-        warn("[DeadEye] Deployable preview viewport failed for "
-            .. tostring(itemModule.Name) .. ": " .. tostring(viewportError))
+        warn("[DeadEye] Native Deployable preview failed for "
+            .. tostring(itemModule.Name) .. ": " .. tostring(createError))
+        return false
+    end
+
+    local valid = false
+    local validationOK = pcall(function()
+        local worldModel = viewport:FindFirstChildOfClass("WorldModel")
+        local camera = viewport.CurrentCamera
+        valid = worldModel ~= nil and camera ~= nil
+            and #worldModel:GetChildren() > 0
+    end)
+
+    if not validationOK or not valid then
+        pcall(function()
+            clientItemService:ClearViewport(viewport)
+        end)
+        warn("[DeadEye] Native Deployable preview returned an empty viewport for "
+            .. tostring(itemModule.Name))
         return false
     end
 
