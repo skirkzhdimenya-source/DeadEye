@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.282
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.283
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.282"
+local SCRIPT_VERSION = "1.283"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -12388,6 +12388,12 @@ function others.saveConfig()
                 )
         end
     end
+    for _, slot in ipairs(others.BODY_COLOR_SLOTS or {}) do
+        local box = others.fieldBoxes[slot.property]
+        if box then
+            savedConfig.others[slot.property] = tostring(box.Text or "")
+        end
+    end
     savedConfig.others._Headless = tostring(
             savedConfig.others._Headless
             or ""
@@ -12414,7 +12420,8 @@ function others.loadConfig()
     for _, group in ipairs({
         others.ACCESSORY_SLOTS,
         others.CLOTHING_SLOTS,
-        others.BODY_SLOTS
+        others.BODY_SLOTS,
+        others.BODY_COLOR_SLOTS
     }) do
         for _, slot in ipairs(
             group
@@ -12459,6 +12466,14 @@ others.BODY_SLOTS = {
     {label = "Right Arm", property = "RightArm"},
     {label = "Left Leg", property = "LeftLeg"},
     {label = "Right Leg", property = "RightLeg"}
+}
+others.BODY_COLOR_SLOTS = {
+    {label = "Head Color", property = "HeadColor", color = true},
+    {label = "Torso Color", property = "TorsoColor", color = true},
+    {label = "Left Arm Color", property = "LeftArmColor", color = true},
+    {label = "Right Arm Color", property = "RightArmColor", color = true},
+    {label = "Left Leg Color", property = "LeftLegColor", color = true},
+    {label = "Right Leg Color", property = "RightLegColor", color = true}
 }
 others.ACCESSORY_PROPERTIES = {
     "HatAccessory",
@@ -13000,6 +13015,19 @@ function others.getDescription()
     end
     return nil
 end
+function others.bodyColorText(color)
+    local red, green, blue
+    local ok = pcall(function()
+        red = math.floor(math.clamp(color.R, 0, 1) * 255 + 0.5)
+        green = math.floor(math.clamp(color.G, 0, 1) * 255 + 0.5)
+        blue = math.floor(math.clamp(color.B, 0, 1) * 255 + 0.5)
+    end)
+    if not ok then
+        return ""
+    end
+    return string.format("%d,%d,%d", red, green, blue)
+end
+
 function others.propertyText(
     description,
     slot
@@ -13011,6 +13039,9 @@ function others.propertyText(
         end)
     if not ok or value == nil then
         return ""
+    end
+    if slot.color then
+        return others.bodyColorText(value)
     end
     if slot.multi then
         return tostring(value or "")
@@ -13029,7 +13060,8 @@ function others.refresh()
     local groups = {
         others.ACCESSORY_SLOTS,
         others.CLOTHING_SLOTS,
-        others.BODY_SLOTS
+        others.BODY_SLOTS,
+        others.BODY_COLOR_SLOTS
     }
     for _, group in ipairs(groups) do
         for _, slot in ipairs(group) do
@@ -13236,6 +13268,29 @@ table.insert(others.avatarSyncConnections, avatarRigAddedConnection)
 others.avatarSyncConnection = avatarRigAddedConnection
 UnusualFns.addUnusualConnection(avatarRigAddedConnection)
 
+function others.parseBodyColorText(textValue)
+    local redText, greenText, blueText = string.match(
+        tostring(textValue or ""),
+        "^%s*([%d%.]+)%s*,%s*([%d%.]+)%s*,%s*([%d%.]+)%s*$"
+    )
+    local red = tonumber(redText)
+    local green = tonumber(greenText)
+    local blue = tonumber(blueText)
+
+    if not red or not green or not blue
+        or red < 0 or green < 0 or blue < 0
+        or red > 255 or green > 255 or blue > 255
+    then
+        return nil
+    end
+
+    return Color3.fromRGB(
+        math.floor(red + 0.5),
+        math.floor(green + 0.5),
+        math.floor(blue + 0.5)
+    )
+end
+
 function others.applyField(
     slot,
     textValue
@@ -13245,7 +13300,12 @@ function others.applyField(
         return false
     end
     local value
-    if slot.multi then
+    if slot.color then
+        value = others.parseBodyColorText(textValue)
+        if not value then
+            return false
+        end
+    elseif slot.multi then
         value = tostring(
                 textValue or ""
             )
@@ -13301,6 +13361,7 @@ function others.scan()
         return false
     end
     others.refresh()
+    pcall(others.saveConfig)
     if others.status then
         others.status.Text = "Scanned • R6"
     end
@@ -20466,9 +20527,11 @@ function others.row(
         )
     box.BorderSizePixel = 0
     box.ClearTextOnFocus = false
-    box.PlaceholderText = slot.multi
-        and "ID or ID,ID"
-        or "Empty"
+    box.PlaceholderText = slot.color
+        and "R,G,B (0-255)"
+        or slot.multi
+            and "ID or ID,ID"
+            or "Empty"
     box.TextSize = 11
     box.Font = Enum.Font.GothamBold
     box.TextColor3 = Color3.fromRGB(
@@ -21128,6 +21191,20 @@ function others.applyAvatarDump(raw)
 
     others.importedDescription = description:Clone()
 
+    pcall(function()
+        others.refresh()
+        if type(data.colors) == "table" then
+            for _, slot in ipairs(others.BODY_COLOR_SLOTS or {}) do
+                local color = others.avatarImportColor3(data.colors[slot.property])
+                local box = others.fieldBoxes[slot.property]
+                if color and box then
+                    box.Text = others.bodyColorText(color)
+                end
+            end
+        end
+        others.saveConfig()
+    end)
+
     if others.status then
         local version = tostring(
                 data.version or "?"
@@ -21148,7 +21225,8 @@ function others.applyAll()
     local groups = {
         others.ACCESSORY_SLOTS,
         others.CLOTHING_SLOTS,
-        others.BODY_SLOTS
+        others.BODY_SLOTS,
+        others.BODY_COLOR_SLOTS
     }
     local changed = 0
     for _, group in ipairs(
@@ -21162,7 +21240,9 @@ function others.applyAll()
                 ]
             if box then
                 local value
-                if slot.multi then
+                if slot.color then
+                    value = others.parseBodyColorText(box.Text)
+                elseif slot.multi then
                     value = tostring(
                             box.Text
                             or ""
@@ -21204,13 +21284,15 @@ function others.applyAll()
                         )
                         or 0
                 end
-                local ok = pcall(function()
-                        description[
-                            slot.property
-                        ] = value
-                    end)
-                if ok then
-                    changed += 1
+                if value ~= nil then
+                    local ok = pcall(function()
+                            description[
+                                slot.property
+                            ] = value
+                        end)
+                    if ok then
+                        changed += 1
+                    end
                 end
             end
         end
@@ -21348,6 +21430,20 @@ others.header(
 nextOrder += 1
 for _, slot in ipairs(
     others.BODY_SLOTS
+) do
+    others.row(
+        slot,
+        nextOrder
+    )
+    nextOrder += 1
+end
+others.header(
+    "BODY COLORS",
+    nextOrder
+)
+nextOrder += 1
+for _, slot in ipairs(
+    others.BODY_COLOR_SLOTS
 ) do
     others.row(
         slot,
@@ -22061,17 +22157,19 @@ function hermesShoes.updateVisual()
     end
 
     if status then
-        if hermesShoes.patchFailed then
-            status.Text = "PATCH UNAVAILABLE"
-        elseif hermesShoes.lastNativePerk then
-            status.Text = "NATIVE PERK EQUIPPED"
-        elseif isOn and hermesShoes.lastCharacterFound then
-            status.Text = "CLIENT OVERRIDE ACTIVE"
-        elseif isOn then
-            status.Text = "WAITING FOR CHARACTER"
-        else
-            status.Text = "OFF"
-        end
+        pcall(function()
+            if hermesShoes.patchFailed then
+                status.Text = "PATCH UNAVAILABLE"
+            elseif hermesShoes.lastNativePerk then
+                status.Text = "NATIVE PERK EQUIPPED"
+            elseif isOn and hermesShoes.lastCharacterFound then
+                status.Text = "CLIENT OVERRIDE ACTIVE"
+            elseif isOn then
+                status.Text = "WAITING FOR CHARACTER"
+            else
+                status.Text = "OFF"
+            end
+        end)
     end
 end
 
@@ -22122,17 +22220,19 @@ function stilts.updateVisual()
     end
 
     if status then
-        if stilts.patchFailed then
-            status.Text = "PATCH UNAVAILABLE"
-        elseif stilts.lastNativePerk then
-            status.Text = "NATIVE PERK EQUIPPED"
-        elseif isOn and hermesShoes.lastCharacterFound then
-            status.Text = "CLIENT OVERRIDE ACTIVE"
-        elseif isOn then
-            status.Text = "WAITING FOR CHARACTER"
-        else
-            status.Text = "OFF"
-        end
+        pcall(function()
+            if stilts.patchFailed then
+                status.Text = "PATCH UNAVAILABLE"
+            elseif stilts.lastNativePerk then
+                status.Text = "NATIVE PERK EQUIPPED"
+            elseif isOn and hermesShoes.lastCharacterFound then
+                status.Text = "CLIENT OVERRIDE ACTIVE"
+            elseif isOn then
+                status.Text = "WAITING FOR CHARACTER"
+            else
+                status.Text = "OFF"
+            end
+        end)
     end
 end
 
