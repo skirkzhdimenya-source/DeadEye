@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.295
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.296
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.295"
+local SCRIPT_VERSION = "1.296"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -3888,14 +3888,14 @@ function cosmetic.rebuildPicker()
                 )
             cardGroupCorner.Parent = cardGroup
 
-            local deployableIconPreview = toolSkin.picking
+            local deployableTextPreview = toolSkin.picking
                 and (
                     data.kind == "Deployable"
                     or data.isEmpty
                         and toolSkin.familyKinds[data.toolName] == "Deployable"
                 )
             local preview = Instance.new(
-                    deployableIconPreview and "ImageLabel" or "ViewportFrame"
+                    deployableTextPreview and "TextLabel" or "ViewportFrame"
                 )
             preview.Name = toolSkin.picking
                 and "ToolSkinPreview"
@@ -3916,9 +3916,14 @@ function cosmetic.rebuildPicker()
             preview.ClipsDescendants = true
             preview.Active = false
             preview.ZIndex = 33
-            if deployableIconPreview then
-                preview.ScaleType = Enum.ScaleType.Fit
-                preview.Image = ""
+            if deployableTextPreview then
+                preview.Text = ""
+                preview.TextSize = 13
+                preview.Font = Enum.Font.GothamBold
+                preview.TextColor3 = Color3.fromRGB(220, 226, 236)
+                preview.TextWrapped = true
+                preview.TextXAlignment = Enum.TextXAlignment.Center
+                preview.TextYAlignment = Enum.TextYAlignment.Center
             end
             preview.Parent = cardGroup
 
@@ -24192,30 +24197,19 @@ function toolSkin.createToolVariantPreview(toolName, variantName, viewport)
     return true
 end
 
-function toolSkin.createDeployablePreview(itemModule, imageLabel)
-    if not itemModule or not imageLabel or not imageLabel:IsA("ImageLabel") then
+function toolSkin.createDeployablePreview(displayName, textLabel)
+    if not textLabel or not textLabel:IsA("TextLabel") then
         return false
     end
 
-    local clientItemService = __UI and __UI.ClientItemService
-    if not clientItemService
-        or type(clientItemService.SetIcon) ~= "function"
-    then
-        return false
-    end
-
-    local iconSet, iconError = pcall(function()
-        clientItemService:SetIcon(itemModule, imageLabel)
-    end)
-
-    if not iconSet then
-        warn("[DeadEye] Deployable icon failed for "
-            .. tostring(itemModule.Name) .. ": " .. tostring(iconError))
-        return false
-    end
-
-    imageLabel.ScaleType = Enum.ScaleType.Fit
-    return imageLabel.Image ~= nil and imageLabel.Image ~= ""
+    textLabel.Text = tostring(displayName or "DEPLOYABLE")
+    textLabel.TextSize = 13
+    textLabel.Font = Enum.Font.GothamBold
+    textLabel.TextColor3 = Color3.fromRGB(220, 226, 236)
+    textLabel.TextWrapped = true
+    textLabel.TextXAlignment = Enum.TextXAlignment.Center
+    textLabel.TextYAlignment = Enum.TextYAlignment.Center
+    return true
 end
 
 function toolSkin.createSkinPreview(data, viewport)
@@ -24224,7 +24218,7 @@ function toolSkin.createSkinPreview(data, viewport)
     end
 
     if data.kind == "Deployable" then
-        return toolSkin.createDeployablePreview(data.module, viewport)
+        return toolSkin.createDeployablePreview(data.name, viewport)
     end
 
     return toolSkin.createToolVariantPreview(
@@ -24237,7 +24231,7 @@ end
 function toolSkin.createDefaultPreview(toolName, viewport)
     if toolSkin.familyKinds[toolName] == "Deployable" then
         return toolSkin.createDeployablePreview(
-            toolSkin.familyModules[toolName],
+            "DEFAULT\n" .. tostring(toolName),
             viewport
         )
     end
