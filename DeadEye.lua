@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.304
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.306
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.305"
+local SCRIPT_VERSION = "1.306"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -10529,6 +10529,52 @@ function UnusualFns.syncUnusualViewmodelAppearance()
         return
     end
 
+    --// Native ViewmodelCreator.Clothing has two different arm pipelines:
+    --//   R6  -> CharacterMesh on the classic Left Arm / Right Arm parts.
+    --//   R15 -> articulated UpperArm / LowerArm / Hand package parts.
+    --//
+    --// Never inject R6 CharacterMesh into an R15 viewmodel. Doing so stacks
+    --// incompatible arm geometry and can expose dark seams while animating.
+    local viewmodelHumanoid = clothing:FindFirstChildOfClass("Humanoid")
+    local sourceIsR6 = humanoid.RigType == Enum.HumanoidRigType.R6
+    local viewmodelIsR6 = viewmodelHumanoid
+        and viewmodelHumanoid.RigType == Enum.HumanoidRigType.R6
+
+    if not (sourceIsR6 and viewmodelIsR6) then
+        local state = unusualViewmodelArmSyncStates[viewmodel]
+
+        if not state
+            or state.clothing ~= clothing
+            or state.mode ~= "native"
+        then
+            if state then
+                state.generation = (state.generation or 0) + 1
+                destroyUnusualViewmodelR6Meshes(state.baseline)
+            end
+
+            --// An R15 Viewmodel is not supposed to contain R6 arm meshes.
+            --// Remove leftovers from the previous unconditional R6 converter.
+            for _, object in ipairs(clothing:GetDescendants()) do
+                if object:IsA("CharacterMesh")
+                    and (
+                        object.BodyPart == Enum.BodyPart.LeftArm
+                        or object.BodyPart == Enum.BodyPart.RightArm
+                    )
+                then
+                    object:Destroy()
+                end
+            end
+
+            unusualViewmodelArmSyncStates[viewmodel] = {
+                clothing = clothing,
+                mode = "native",
+                generation = 0
+            }
+        end
+
+        return
+    end
+
     local description
     local descriptionOK = pcall(function()
         description = humanoid:GetAppliedDescription()
@@ -10543,11 +10589,20 @@ function UnusualFns.syncUnusualViewmodelAppearance()
     local signature = tostring(leftArmId) .. ":" .. tostring(rightArmId)
     local state = unusualViewmodelArmSyncStates[viewmodel]
 
-    if not state or state.clothing ~= clothing then
+    if not state
+        or state.clothing ~= clothing
+        or state.mode ~= "r6"
+    then
+        if state then
+            state.generation = (state.generation or 0) + 1
+            destroyUnusualViewmodelR6Meshes(state.baseline)
+        end
+
         restoreLegacyUnusualViewmodelR15Arms(clothing)
 
         state = {
             clothing = clothing,
+            mode = "r6",
             baseline = captureUnusualViewmodelR6Baseline(clothing),
             appliedSignature = nil,
             pendingSignature = nil,
