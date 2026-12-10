@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.296
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.297
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.296"
+local SCRIPT_VERSION = "1.297"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -3888,15 +3888,7 @@ function cosmetic.rebuildPicker()
                 )
             cardGroupCorner.Parent = cardGroup
 
-            local deployableTextPreview = toolSkin.picking
-                and (
-                    data.kind == "Deployable"
-                    or data.isEmpty
-                        and toolSkin.familyKinds[data.toolName] == "Deployable"
-                )
-            local preview = Instance.new(
-                    deployableTextPreview and "TextLabel" or "ViewportFrame"
-                )
+            local preview = Instance.new("ViewportFrame")
             preview.Name = toolSkin.picking
                 and "ToolSkinPreview"
                 or "CosmeticPreview"
@@ -3916,15 +3908,6 @@ function cosmetic.rebuildPicker()
             preview.ClipsDescendants = true
             preview.Active = false
             preview.ZIndex = 33
-            if deployableTextPreview then
-                preview.Text = ""
-                preview.TextSize = 13
-                preview.Font = Enum.Font.GothamBold
-                preview.TextColor3 = Color3.fromRGB(220, 226, 236)
-                preview.TextWrapped = true
-                preview.TextXAlignment = Enum.TextXAlignment.Center
-                preview.TextYAlignment = Enum.TextYAlignment.Center
-            end
             preview.Parent = cardGroup
 
             local previewCorner = Instance.new(
@@ -24197,18 +24180,148 @@ function toolSkin.createToolVariantPreview(toolName, variantName, viewport)
     return true
 end
 
-function toolSkin.createDeployablePreview(displayName, textLabel)
-    if not textLabel or not textLabel:IsA("TextLabel") then
+function toolSkin.createDeployablePreview(itemModule, viewport)
+    if not itemModule or not viewport or not viewport:IsA("ViewportFrame") then
         return false
     end
 
-    textLabel.Text = tostring(displayName or "DEPLOYABLE")
-    textLabel.TextSize = 13
-    textLabel.Font = Enum.Font.GothamBold
-    textLabel.TextColor3 = Color3.fromRGB(220, 226, 236)
-    textLabel.TextWrapped = true
-    textLabel.TextXAlignment = Enum.TextXAlignment.Center
-    textLabel.TextYAlignment = Enum.TextYAlignment.Center
+    local source
+    local sourceOK, sourceError = pcall(function()
+        local clientContent = itemModule:FindFirstChild("Client")
+        if not clientContent then
+            error("Deployable skin has no Client content")
+        end
+
+        if clientContent:IsA("ObjectValue") then
+            clientContent = clientContent.Value
+        end
+        if not clientContent then
+            error("Deployable Client content is empty")
+        end
+
+        if clientContent:IsA("Model") or clientContent:IsA("BasePart") then
+            source = clientContent
+        else
+            source = clientContent:FindFirstChildWhichIsA("Model", true)
+            if not source then
+                source = clientContent:FindFirstChildWhichIsA("BasePart", true)
+            end
+        end
+
+        if not source then
+            error("Deployable Client content has no model or BasePart")
+        end
+    end)
+
+    if not sourceOK or not source then
+        warn("[DeadEye] Deployable preview source missing for "
+            .. tostring(itemModule.Name) .. ": " .. tostring(sourceError))
+        return false
+    end
+
+    local model
+    local cloneOK, cloneError = pcall(function()
+        local clone = source:Clone()
+        if clone:IsA("Model") then
+            model = clone
+        elseif clone:IsA("BasePart") then
+            model = Instance.new("Model")
+            clone.Parent = model
+            model.PrimaryPart = clone
+        else
+            error("Deployable preview source is not a Model or BasePart")
+        end
+
+        for _, descendant in ipairs(model:GetDescendants()) do
+            if descendant:IsA("Script") or descendant:IsA("LocalScript") then
+                descendant:Destroy()
+            elseif descendant:IsA("BasePart") then
+                descendant.Anchored = true
+                descendant.CanCollide = false
+                descendant.CanQuery = false
+                descendant.CanTouch = false
+            elseif descendant:IsA("ParticleEmitter")
+                or descendant:IsA("Trail")
+                or descendant:IsA("Beam")
+            then
+                descendant.Enabled = false
+            end
+        end
+    end)
+
+    if not cloneOK or not model then
+        if model then
+            pcall(function()
+                model:Destroy()
+            end)
+        end
+        warn("[DeadEye] Deployable preview clone failed for "
+            .. tostring(itemModule.Name) .. ": " .. tostring(cloneError))
+        return false
+    end
+
+    local boundsCFrame
+    local boundsSize
+    local boundsOK, boundsError = pcall(function()
+        boundsCFrame, boundsSize = model:GetBoundingBox()
+    end)
+
+    if not boundsOK or not boundsCFrame or not boundsSize then
+        pcall(function()
+            model:Destroy()
+        end)
+        warn("[DeadEye] Deployable preview bounds failed for "
+            .. tostring(itemModule.Name) .. ": " .. tostring(boundsError))
+        return false
+    end
+
+    local worldModel
+    local camera
+    local viewportOK, viewportError = pcall(function()
+        for _, child in ipairs(viewport:GetChildren()) do
+            child:Destroy()
+        end
+
+        model:PivotTo(CFrame.new(-boundsCFrame.Position) * model:GetPivot())
+
+        worldModel = Instance.new("WorldModel")
+        camera = Instance.new("Camera")
+
+        local fieldOfView = 35
+        local distance = math.max(boundsSize.Magnitude, 1)
+            / (2 * math.tan(math.rad(fieldOfView / 2))) * 1.25
+        local direction = Vector3.new(1.6, 1, 1.8).Unit
+
+        camera.FieldOfView = fieldOfView
+        camera.CFrame = CFrame.lookAt(direction * distance, Vector3.zero)
+
+        viewport.Ambient = Color3.fromRGB(180, 180, 180)
+        viewport.LightColor = Color3.fromRGB(255, 255, 255)
+        viewport.LightDirection = Vector3.new(-1, -1, -1)
+
+        model.Parent = worldModel
+        worldModel.Parent = viewport
+        camera.Parent = worldModel
+        viewport.CurrentCamera = camera
+    end)
+
+    if not viewportOK then
+        pcall(function()
+            model:Destroy()
+        end)
+        pcall(function()
+            if worldModel then
+                worldModel:Destroy()
+            end
+            if camera then
+                camera:Destroy()
+            end
+        end)
+        warn("[DeadEye] Deployable preview viewport failed for "
+            .. tostring(itemModule.Name) .. ": " .. tostring(viewportError))
+        return false
+    end
+
     return true
 end
 
@@ -24218,7 +24331,7 @@ function toolSkin.createSkinPreview(data, viewport)
     end
 
     if data.kind == "Deployable" then
-        return toolSkin.createDeployablePreview(data.name, viewport)
+        return toolSkin.createDeployablePreview(data.module, viewport)
     end
 
     return toolSkin.createToolVariantPreview(
@@ -24231,7 +24344,7 @@ end
 function toolSkin.createDefaultPreview(toolName, viewport)
     if toolSkin.familyKinds[toolName] == "Deployable" then
         return toolSkin.createDeployablePreview(
-            "DEFAULT\n" .. tostring(toolName),
+            toolSkin.familyModules[toolName],
             viewport
         )
     end
