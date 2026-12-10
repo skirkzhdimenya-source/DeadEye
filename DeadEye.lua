@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.286
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.287
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.286"
+local SCRIPT_VERSION = "1.287"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -1479,6 +1479,7 @@ local toolSkin = {
     picking = false,
     pickerSide = nil,
     pickerList = {},
+    previewCache = {},
     page = nil,
     pageStatus = nil,
     categoryButton = nil,
@@ -3641,25 +3642,43 @@ function cosmetic.rebuildPicker()
         unusualPickerButtons
     ) do
         pcall(function()
-            local preview = button:FindFirstChild(
-                    "CosmeticPreview",
+            local toolSkinPreview = button:FindFirstChild(
+                    "ToolSkinPreview",
                     true
                 )
+            local toolSkinId = tonumber(
+                    string.match(
+                        button.Name,
+                        "^ToolSkin_(%d+)$"
+                    )
+                )
 
-            if preview
-                and preview.Parent
+            if toolSkinPreview
+                and toolSkinId
+                and toolSkinPreview.Parent
             then
-                local id = tonumber(
-                        string.match(
-                            button.Name,
-                            "^Cosmetic_(%d+)$"
-                        )
+                toolSkin.previewCache[toolSkinId] = toolSkinPreview
+                toolSkinPreview.Parent = cosmeticPreviewCacheHolder
+            else
+                local preview = button:FindFirstChild(
+                        "CosmeticPreview",
+                        true
                     )
 
-                if id then
-                    cosmeticPreviewCache[id] = preview
+                if preview
+                    and preview.Parent
+                then
+                    local id = tonumber(
+                            string.match(
+                                button.Name,
+                                "^Cosmetic_(%d+)$"
+                            )
+                        )
 
-                    preview.Parent = cosmeticPreviewCacheHolder
+                    if id then
+                        cosmeticPreviewCache[id] = preview
+                        preview.Parent = cosmeticPreviewCacheHolder
+                    end
                 end
             end
         end)
@@ -3784,7 +3803,9 @@ function cosmetic.rebuildPicker()
                 )
             button.Name = data.isEmpty
                 and ("ToolSkin_EMPTY_" .. tostring(data.toolName or index))
-                or ("Cosmetic_" .. tostring(data.id))
+                or (toolSkin.picking
+                    and ("ToolSkin_" .. tostring(data.id))
+                    or ("Cosmetic_" .. tostring(data.id)))
             button:SetAttribute(
                 "DeadEyePickerSearch",
                 lower
@@ -3854,7 +3875,9 @@ function cosmetic.rebuildPicker()
             local preview = Instance.new(
                     "ViewportFrame"
                 )
-            preview.Name = "CosmeticPreview"
+            preview.Name = toolSkin.picking
+                and "ToolSkinPreview"
+                or "CosmeticPreview"
             preview.Size = UDim2.new(
                     1,
                     0,
@@ -3882,18 +3905,65 @@ function cosmetic.rebuildPicker()
             if data.isEmpty then
                 preview.BackgroundColor3 = Color3.fromRGB(39, 45, 54)
                 preview.BackgroundTransparency = 0
-                local emptyPreviewLabel = Instance.new("TextLabel")
-                emptyPreviewLabel.Name = "EmptyPreviewLabel"
-                emptyPreviewLabel.Size = UDim2.new(1, -8, 1, -8)
-                emptyPreviewLabel.Position = UDim2.new(0, 4, 0, 4)
-                emptyPreviewLabel.BackgroundTransparency = 1
-                emptyPreviewLabel.Text = "DEFAULT\n" .. tostring(data.toolName or "TOOL")
-                emptyPreviewLabel.TextSize = 14
-                emptyPreviewLabel.Font = Enum.Font.GothamBold
-                emptyPreviewLabel.TextColor3 = Color3.fromRGB(220, 226, 236)
-                emptyPreviewLabel.TextWrapped = true
-                emptyPreviewLabel.ZIndex = 34
-                emptyPreviewLabel.Parent = preview
+
+                local defaultPreviewCreated = false
+                if toolSkin.picking then
+                    defaultPreviewCreated = toolSkin.createDefaultPreview(
+                        data.toolName,
+                        preview
+                    )
+                end
+
+                if not defaultPreviewCreated then
+                    local emptyPreviewLabel = Instance.new("TextLabel")
+                    emptyPreviewLabel.Name = "EmptyPreviewLabel"
+                    emptyPreviewLabel.Size = UDim2.new(1, -8, 1, -8)
+                    emptyPreviewLabel.Position = UDim2.new(0, 4, 0, 4)
+                    emptyPreviewLabel.BackgroundTransparency = 1
+                    emptyPreviewLabel.Text = "DEFAULT\n" .. tostring(data.toolName or "TOOL")
+                    emptyPreviewLabel.TextSize = 14
+                    emptyPreviewLabel.Font = Enum.Font.GothamBold
+                    emptyPreviewLabel.TextColor3 = Color3.fromRGB(220, 226, 236)
+                    emptyPreviewLabel.TextWrapped = true
+                    emptyPreviewLabel.ZIndex = 34
+                    emptyPreviewLabel.Parent = preview
+                end
+            else
+            if toolSkin.picking then
+                local cachedPreview = toolSkin.previewCache[data.id]
+
+                if cachedPreview and cachedPreview.Parent then
+                    pcall(function()
+                        preview:Destroy()
+                    end)
+
+                    local moved = pcall(function()
+                        cachedPreview.Parent = cardGroup
+                    end)
+
+                    if moved then
+                        preview = cachedPreview
+                    else
+                        toolSkin.previewCache[data.id] = nil
+                        local created = toolSkin.createSkinPreview(data, preview)
+                        if not created then
+                            warn("[DeadEye] Tool skin preview failed: " .. tostring(data.name))
+                        else
+                            toolSkin.previewCache[data.id] = preview
+                        end
+                    end
+                else
+                    if cachedPreview then
+                        toolSkin.previewCache[data.id] = nil
+                    end
+
+                    local created = toolSkin.createSkinPreview(data, preview)
+                    if not created then
+                        warn("[DeadEye] Tool skin preview failed: " .. tostring(data.name))
+                    else
+                        toolSkin.previewCache[data.id] = preview
+                    end
+                end
             else
             local cachedPreview = cosmeticPreviewCache[data.id]
 
@@ -3917,7 +3987,9 @@ function cosmetic.rebuildPicker()
                             "ViewportFrame"
                         )
 
-                    preview.Name = "CosmeticPreview"
+                    preview.Name = toolSkin.picking
+                and "ToolSkinPreview"
+                or "CosmeticPreview"
 
                     preview.Size = UDim2.new(
                             1,
@@ -3971,7 +4043,6 @@ function cosmetic.rebuildPicker()
 
                 cosmeticPreviewCache[data.id] = preview
             end
-
             end
 
             local glass = Instance.new(
@@ -23973,6 +24044,126 @@ end
 function toolSkin.getToolName(id)
     local entry = toolSkin.getEntry(id)
     return entry and entry.toolName or nil
+end
+
+function toolSkin.createSkinPreview(data, viewport)
+    if type(data) ~= "table" or not viewport then
+        return false
+    end
+
+    local service = __UI.ClientItemService
+    if not service or type(service.CreateViewport) ~= "function" then
+        warn("[DeadEye] Tool skin preview: ClientItemService.CreateViewport missing")
+        return false
+    end
+
+    local itemModule = data.module
+    if not itemModule then
+        local ok, result = pcall(function()
+            return service:GetItemFromID(tonumber(data.id))
+        end)
+        if ok then
+            itemModule = result
+        end
+    end
+
+    if not itemModule then
+        warn("[DeadEye] Tool skin preview: item module missing for ID " .. tostring(data.id))
+        return false
+    end
+
+    local ok, err = pcall(function()
+        service:CreateViewport(itemModule, viewport)
+    end)
+
+    if not ok then
+        warn("[DeadEye] Tool skin preview creation failed for "
+            .. tostring(data.name) .. ": " .. tostring(err))
+        return false
+    end
+
+    return viewport:FindFirstChildOfClass("WorldModel") ~= nil
+        and viewport.CurrentCamera ~= nil
+end
+
+function toolSkin.createDefaultPreview(toolName, viewport)
+    if type(toolName) ~= "string" or not viewport then
+        return false
+    end
+
+    local source
+    local ok = pcall(function()
+        local tools = ReplicatedStorage:FindFirstChild("Tools")
+        local tool = tools and tools:FindFirstChild(toolName)
+        local variants = tool and tool:FindFirstChild("Variants")
+        local defaultVariant = variants and variants:FindFirstChild("Default")
+        local character = defaultVariant and defaultVariant:FindFirstChild("Character")
+        source = character and character:FindFirstChild("Tool")
+    end)
+
+    if not ok or not source or not source:IsA("Model") then
+        return false
+    end
+
+    local model
+    local created = pcall(function()
+        model = source:Clone()
+        local handle = model:FindFirstChild("Handle", true)
+        if not handle or not handle:IsA("BasePart") then
+            error("Default tool has no Handle")
+        end
+
+        model.PrimaryPart = handle
+        model:PivotTo(handle.CFrame)
+
+        for _, descendant in ipairs(model:GetDescendants()) do
+            if descendant:IsA("Script") or descendant:IsA("LocalScript") then
+                descendant:Destroy()
+            elseif descendant:IsA("BasePart") then
+                descendant.Anchored = true
+                descendant.CanCollide = false
+                descendant.CanQuery = false
+                descendant.CanTouch = false
+            end
+        end
+    end)
+
+    if not created or not model then
+        if model then
+            pcall(function() model:Destroy() end)
+        end
+        return false
+    end
+
+    local boundsCFrame
+    local boundsSize
+    local boundsOK = pcall(function()
+        boundsCFrame, boundsSize = model:GetBoundingBox()
+    end)
+    if not boundsOK or not boundsCFrame or not boundsSize then
+        model:Destroy()
+        return false
+    end
+
+    local worldModel = Instance.new("WorldModel")
+    local camera = Instance.new("Camera")
+    local fieldOfView = 35
+    local distance = math.max(boundsSize.Magnitude, 1)
+        / (2 * math.tan(math.rad(fieldOfView / 2))) * 1.2
+    local direction = Vector3.new(1.6, 1, 1.8).Unit
+
+    camera.FieldOfView = fieldOfView
+    camera.CFrame = CFrame.lookAt(
+        boundsCFrame.Position + direction * distance,
+        boundsCFrame.Position
+    )
+
+    model.Parent = worldModel
+    worldModel.Parent = viewport
+    camera.Parent = worldModel
+    viewport.CurrentCamera = camera
+
+    return true
 end
 
 function toolSkin.buildList()
