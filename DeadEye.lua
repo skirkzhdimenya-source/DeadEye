@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.288
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.289
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.288"
+local SCRIPT_VERSION = "1.289"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -24063,31 +24063,39 @@ function toolSkin.createSkinPreview(data, viewport)
 
     local itemModule = data.module
     if not itemModule then
-        local ok, result = pcall(function()
-            return service:GetItemFromID(tonumber(data.id))
-        end)
-        if ok then
-            itemModule = result
-        end
-    end
-
-    if not itemModule then
         warn("[DeadEye] Tool skin preview: item module missing for ID " .. tostring(data.id))
         return false
     end
 
-    local ok, err = pcall(function()
-        service:CreateViewport(itemModule, viewport)
+    local targetViewport = viewport
+    local itemName = tostring(data.name or data.id)
+
+    --// ClientItemService is game-owned code. Calling it from the picker
+    --// callback can strip gethui/Plugin capability from that same thread.
+    --// Keep the game call isolated; the picker thread must continue building
+    --// its UI after this function returns.
+    local scheduled = pcall(function()
+        task.spawn(function()
+            local hasParent = false
+            pcall(function()
+                hasParent = targetViewport.Parent ~= nil
+            end)
+            if not hasParent then
+                return
+            end
+
+            local ok, err = pcall(function()
+                service:CreateViewport(itemModule, targetViewport)
+            end)
+
+            if not ok then
+                warn("[DeadEye] Tool skin preview creation failed for "
+                    .. itemName .. ": " .. tostring(err))
+            end
+        end)
     end)
 
-    if not ok then
-        warn("[DeadEye] Tool skin preview creation failed for "
-            .. tostring(data.name) .. ": " .. tostring(err))
-        return false
-    end
-
-    return viewport:FindFirstChildOfClass("WorldModel") ~= nil
-        and viewport.CurrentCamera ~= nil
+    return scheduled
 end
 
 function toolSkin.createDefaultPreview(toolName, viewport)
