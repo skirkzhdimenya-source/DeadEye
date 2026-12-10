@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.292"
+local SCRIPT_VERSION = "1.293"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -1464,9 +1464,8 @@ local cosmetic = {
     }
 }
 
---// Only real ToolProfile families are configured here.
---// Additional families are discovered from Registry + ReplicatedStorage.Tools.
---// Floodlight is a Deployable and uses a separate Client-model pipeline.
+--// Native ToolProfile and Deployable skin families share the same picker.
+--// ToolProfile uses Variants; Deployables use their registered Client models.
 local TOOL_SKIN_SLOT_TOOLS = {
     "Flashlight",
     "Timer",
@@ -1478,6 +1477,9 @@ local toolSkin = {
     list = {},
     toolNames = {},
     availableTools = {},
+    availableDeployables = {},
+    familyKinds = {},
+    familyModules = {},
     enabled = false,
     picking = false,
     pickerSide = nil,
@@ -1492,7 +1494,15 @@ local toolSkin = {
     originalCharacterLookup = nil,
     originalViewmodelLookup = nil,
     characterHook = nil,
-    viewmodelHook = nil
+    viewmodelHook = nil,
+    deployableHooked = false,
+    deployableServiceClass = nil,
+    originalDeployableBuild = nil,
+    deployableBuildHook = nil,
+    placingHooked = false,
+    buildTaskClass = nil,
+    originalSetPlacingVisual = nil,
+    setPlacingVisualHook = nil
 }
 for index = 1, TOOL_SKIN_SLOT_COUNT do
     toolSkin.slots[index] = {
@@ -24172,9 +24182,97 @@ function toolSkin.createToolVariantPreview(toolName, variantName, viewport)
     return true
 end
 
+function toolSkin.createDeployablePreview(itemModule, viewport)
+    if not itemModule or not viewport then
+        return false
+    end
+
+    local model
+    local cloneOK, cloneError = pcall(function()
+        model = __UI.ClientItemService:GetVisualModel(itemModule)
+        if not model or not model:IsA("Model") then
+            error("ClientItemService did not return a Model")
+        end
+
+        for _, descendant in ipairs(model:GetDescendants()) do
+            if descendant:IsA("Script") or descendant:IsA("LocalScript") then
+                descendant:Destroy()
+            elseif descendant:IsA("BasePart") then
+                descendant.Anchored = true
+                descendant.CanCollide = false
+                descendant.CanQuery = false
+                descendant.CanTouch = false
+            end
+        end
+    end)
+
+    if not cloneOK or not model then
+        if model then
+            pcall(function() model:Destroy() end)
+        end
+        warn("[DeadEye] Deployable preview clone failed for "
+            .. tostring(itemModule.Name) .. ": " .. tostring(cloneError))
+        return false
+    end
+
+    local boundsCFrame
+    local boundsSize
+    local boundsOK = pcall(function()
+        boundsCFrame, boundsSize = model:GetBoundingBox()
+    end)
+    if not boundsOK or not boundsCFrame or not boundsSize then
+        pcall(function() model:Destroy() end)
+        return false
+    end
+
+    local worldModel
+    local camera
+    local viewportOK, viewportError = pcall(function()
+        for _, child in ipairs(viewport:GetChildren()) do
+            child:Destroy()
+        end
+
+        worldModel = Instance.new("WorldModel")
+        camera = Instance.new("Camera")
+
+        local fieldOfView = 35
+        local distance = math.max(boundsSize.Magnitude, 1)
+            / (2 * math.tan(math.rad(fieldOfView / 2))) * 1.25
+        local direction = Vector3.new(1.6, 1, 1.8).Unit
+
+        camera.FieldOfView = fieldOfView
+        camera.CFrame = CFrame.lookAt(
+            boundsCFrame.Position + direction * distance,
+            boundsCFrame.Position
+        )
+
+        model.Parent = worldModel
+        worldModel.Parent = viewport
+        camera.Parent = worldModel
+        viewport.CurrentCamera = camera
+    end)
+
+    if not viewportOK then
+        pcall(function() model:Destroy() end)
+        pcall(function()
+            if worldModel then worldModel:Destroy() end
+            if camera then camera:Destroy() end
+        end)
+        warn("[DeadEye] Deployable preview viewport failed for "
+            .. tostring(itemModule.Name) .. ": " .. tostring(viewportError))
+        return false
+    end
+
+    return true
+end
+
 function toolSkin.createSkinPreview(data, viewport)
     if type(data) ~= "table" or not viewport then
         return false
+    end
+
+    if data.kind == "Deployable" then
+        return toolSkin.createDeployablePreview(data.module, viewport)
     end
 
     return toolSkin.createToolVariantPreview(
@@ -24185,6 +24283,13 @@ function toolSkin.createSkinPreview(data, viewport)
 end
 
 function toolSkin.createDefaultPreview(toolName, viewport)
+    if toolSkin.familyKinds[toolName] == "Deployable" then
+        return toolSkin.createDeployablePreview(
+            toolSkin.familyModules[toolName],
+            viewport
+        )
+    end
+
     return toolSkin.createToolVariantPreview(toolName, "Default", viewport)
 end
 
@@ -24192,19 +24297,22 @@ function toolSkin.buildList()
     table.clear(toolSkin.list)
     table.clear(toolSkin.toolNames)
     table.clear(toolSkin.availableTools)
+    table.clear(toolSkin.availableDeployables)
+    table.clear(toolSkin.familyKinds)
+    table.clear(toolSkin.familyModules)
 
     local toolsFolder = ReplicatedStorage:FindFirstChild("Tools")
-    if not toolsFolder then
-        warn("[DeadEye] Tool skin list: ReplicatedStorage.Tools missing")
-        return
-    end
+    local deployablesRoot = ReplicatedStorage:FindFirstChild("Items")
+        and ReplicatedStorage.Items:FindFirstChild("BaseItems")
+        and ReplicatedStorage.Items.BaseItems:FindFirstChild("Loadout")
+        and ReplicatedStorage.Items.BaseItems.Loadout:FindFirstChild("Deployables")
 
     local all
     local ok, err = pcall(function()
         all = Registry.GetAll()
     end)
     if not ok or type(all) ~= "table" then
-        warn("[DeadEye] Tool skin list: Registry.GetAll failed: " .. tostring(err))
+        warn("[DeadEye] Skin list: Registry.GetAll failed: " .. tostring(err))
         return
     end
 
@@ -24214,7 +24322,9 @@ function toolSkin.buildList()
     end
 
     local discoveredTools = {}
+    local discoveredDeployables = {}
     local seenIds = {}
+
     for id, data in pairs(all) do
         local numericId = tonumber(id)
         local itemModule = data and data.Module
@@ -24231,30 +24341,53 @@ function toolSkin.buildList()
                     return nil
                 end
 
-                local baseTool = toolsFolder:FindFirstChild(baseToolName)
-                local variants = baseTool and baseTool:FindFirstChild("Variants")
-                local variant = variants and variants:FindFirstChild(itemModule.Name)
-                local characterVariant = variant and variant:FindFirstChild("Character")
-                local viewmodelVariant = variant and variant:FindFirstChild("Viewmodel")
-
-                --// A genuine ToolProfile skin must exist under Tools/<family>/Variants.
-                --// This automatically excludes Deployables such as Floodlight.
-                if not characterVariant or not viewmodelVariant then
-                    return nil
+                if deployablesRoot
+                    and baseModule:IsDescendantOf(deployablesRoot)
+                    and itemModule:FindFirstChild("Client")
+                then
+                    return {
+                        id = numericId,
+                        name = itemModule.Name,
+                        toolName = baseToolName,
+                        module = itemModule,
+                        baseModule = baseModule,
+                        kind = "Deployable"
+                    }
                 end
 
-                return {
-                    id = numericId,
-                    name = itemModule.Name,
-                    toolName = baseToolName,
-                    module = itemModule
-                }
+                if toolsFolder then
+                    local baseTool = toolsFolder:FindFirstChild(baseToolName)
+                    local variants = baseTool and baseTool:FindFirstChild("Variants")
+                    local variant = variants and variants:FindFirstChild(itemModule.Name)
+                    local characterVariant = variant and variant:FindFirstChild("Character")
+                    local viewmodelVariant = variant and variant:FindFirstChild("Viewmodel")
+
+                    if characterVariant and viewmodelVariant then
+                        return {
+                            id = numericId,
+                            name = itemModule.Name,
+                            toolName = baseToolName,
+                            module = itemModule,
+                            baseModule = baseModule,
+                            kind = "ToolProfile"
+                        }
+                    end
+                end
+
+                return nil
             end)
 
             if itemOK and entry then
                 seenIds[numericId] = true
-                discoveredTools[entry.toolName] = true
                 table.insert(toolSkin.list, entry)
+                toolSkin.familyKinds[entry.toolName] = entry.kind
+                toolSkin.familyModules[entry.toolName] = entry.baseModule
+
+                if entry.kind == "Deployable" then
+                    discoveredDeployables[entry.toolName] = true
+                else
+                    discoveredTools[entry.toolName] = true
+                end
             end
         end
     end
@@ -24267,8 +24400,12 @@ function toolSkin.buildList()
     end
     table.sort(extraTools)
 
-    --// Append discovered families after the legacy families so all saved
-    --// mappings remain identifiable. New/changed ordering is migrated by name.
+    local extraDeployables = {}
+    for toolName in pairs(discoveredDeployables) do
+        table.insert(extraDeployables, toolName)
+    end
+    table.sort(extraDeployables)
+
     for _, toolName in ipairs(extraTools) do
         table.insert(TOOL_SKIN_SLOT_TOOLS, toolName)
         local slotIndex = #TOOL_SKIN_SLOT_TOOLS
@@ -24280,6 +24417,19 @@ function toolSkin.buildList()
             replaceName = nil
         }
     end
+
+    for _, toolName in ipairs(extraDeployables) do
+        table.insert(TOOL_SKIN_SLOT_TOOLS, toolName)
+        local slotIndex = #TOOL_SKIN_SLOT_TOOLS
+        toolSkin.slots[slotIndex] = {
+            toolName = toolName,
+            originalId = nil,
+            replaceId = nil,
+            originalName = nil,
+            replaceName = nil
+        }
+    end
+
     TOOL_SKIN_SLOT_COUNT = #TOOL_SKIN_SLOT_TOOLS
 
     table.sort(toolSkin.list, function(a, b)
@@ -24296,18 +24446,30 @@ function toolSkin.buildList()
         if discoveredTools[toolName] then
             table.insert(toolSkin.availableTools, toolName)
         end
+        if discoveredDeployables[toolName] then
+            table.insert(toolSkin.availableDeployables, toolName)
+        end
     end
+
     for _, entry in ipairs(toolSkin.list) do
         counts[entry.toolName] = (counts[entry.toolName] or 0) + 1
     end
 
-    local summary = {}
+    local toolSummary = {}
     for _, toolName in ipairs(toolSkin.availableTools) do
-        table.insert(summary, toolName .. "=" .. tostring(counts[toolName] or 0))
+        table.insert(toolSummary, toolName .. "=" .. tostring(counts[toolName] or 0))
     end
-    warn("[DeadEye] Tool skin variants loaded: " .. tostring(#toolSkin.list)
+
+    local deployableSummary = {}
+    for _, toolName in ipairs(toolSkin.availableDeployables) do
+        table.insert(deployableSummary, toolName .. "=" .. tostring(counts[toolName] or 0))
+    end
+
+    warn("[DeadEye] Skin variants loaded: " .. tostring(#toolSkin.list)
         .. " | ToolProfile families=" .. tostring(#toolSkin.availableTools)
-        .. " | " .. table.concat(summary, ", "))
+        .. " | " .. table.concat(toolSummary, ", ")
+        .. " | Deployable families=" .. tostring(#toolSkin.availableDeployables)
+        .. " | " .. table.concat(deployableSummary, ", "))
 end
 
 function toolSkin.loadState()
@@ -24457,7 +24619,9 @@ function toolSkin.updateStatus()
         .. tostring(configured)
         .. " mappings • "
         .. tostring(#toolSkin.availableTools)
-        .. " ToolProfile families • Floodlight uses Deployables"
+        .. " ToolProfile • "
+        .. tostring(#toolSkin.availableDeployables)
+        .. " Deployable families"
 end
 
 function toolSkin.updateToggle()
@@ -24520,6 +24684,42 @@ function toolSkin.getCurrentSkinId(dataRegistry, baseToolName)
     return nil
 end
 
+function toolSkin.getReplacementIdForCurrentSkin(family, currentId, requiredKind)
+    if not toolSkin.enabled or type(family) ~= "string" then
+        return nil
+    end
+
+    currentId = tonumber(currentId)
+    if currentId == 0 then
+        currentId = nil
+    end
+
+    for index = 1, TOOL_SKIN_SLOT_COUNT do
+        local state = toolSkin.slots[index]
+        if state.toolName == family
+            and state.originalId ~= nil
+            and state.replaceId
+        then
+            local originalId = tonumber(state.originalId)
+            local matches = originalId == 0
+                and currentId == nil
+                or originalId ~= nil and originalId == currentId
+
+            if matches then
+                local replacement = toolSkin.getEntry(state.replaceId)
+                if replacement
+                    and replacement.toolName == family
+                    and (not requiredKind or replacement.kind == requiredKind)
+                then
+                    return state.replaceId
+                end
+            end
+        end
+    end
+
+    return nil
+end
+
 function toolSkin.getReplacementId(dataRegistry, baseToolModule)
     if not toolSkin.enabled
         or not dataRegistry
@@ -24533,30 +24733,200 @@ function toolSkin.getReplacementId(dataRegistry, baseToolModule)
         baseToolModule.Name
     )
 
-    for index = 1, TOOL_SKIN_SLOT_COUNT do
-        local state = toolSkin.slots[index]
-        if state.toolName == baseToolModule.Name
-            and state.originalId ~= nil
-            and state.replaceId
-        then
-            local matches = state.originalId == 0
-                and currentId == nil
-                or tonumber(state.originalId) == tonumber(currentId)
+    return toolSkin.getReplacementIdForCurrentSkin(
+        baseToolModule.Name,
+        currentId,
+        "ToolProfile"
+    )
+end
 
-            if matches then
-                local replacement = toolSkin.getEntry(state.replaceId)
-                if replacement and replacement.toolName == baseToolModule.Name then
-                    return state.replaceId
+function toolSkin.installDeployableHooks()
+    local installed = false
+
+    if not toolSkin.deployableHooked then
+        local serviceModule = ReplicatedStorage:FindFirstChild("Services")
+            and ReplicatedStorage.Services:FindFirstChild("Items")
+            and ReplicatedStorage.Services.Items:FindFirstChild("DeployableService")
+
+        if serviceModule then
+            local serviceClass
+            local serviceOK, serviceError = pcall(function()
+                serviceClass = require(serviceModule)
+            end)
+
+            if serviceOK
+                and type(serviceClass) == "table"
+                and type(serviceClass.Build) == "function"
+            then
+                local originalBuild = serviceClass.Build
+                local buildHook = function(self, model, baseId, skinId, upgrades, owner)
+                    local replacementSkinId = skinId
+
+                    if toolSkin.enabled then
+                        local baseEntry
+                        pcall(function()
+                            baseEntry = Registry.TryGetById(tonumber(baseId))
+                        end)
+
+                        local baseModule = baseEntry and baseEntry.Module
+                        if baseModule
+                            and toolSkin.familyKinds[baseModule.Name] == "Deployable"
+                        then
+                            replacementSkinId = toolSkin.getReplacementIdForCurrentSkin(
+                                baseModule.Name,
+                                skinId,
+                                "Deployable"
+                            ) or skinId
+                        end
+                    end
+
+                    return originalBuild(
+                        self,
+                        model,
+                        baseId,
+                        replacementSkinId,
+                        upgrades,
+                        owner
+                    )
                 end
+
+                local patchOK = pcall(function()
+                    serviceClass.Build = buildHook
+                end)
+
+                if patchOK and serviceClass.Build == buildHook then
+                    toolSkin.deployableServiceClass = serviceClass
+                    toolSkin.originalDeployableBuild = originalBuild
+                    toolSkin.deployableBuildHook = buildHook
+                    toolSkin.deployableHooked = true
+                    installed = true
+                else
+                    warn("[DeadEye] Deployable Build hook assignment failed")
+                end
+            else
+                warn("[DeadEye] DeployableService unavailable: " .. tostring(serviceError))
             end
+        else
+            warn("[DeadEye] ReplicatedStorage.Services.Items.DeployableService missing")
         end
+    else
+        installed = true
     end
 
-    return nil
+    if not toolSkin.placingHooked then
+        local buildModule = ReplicatedStorage:FindFirstChild("Objects")
+            and ReplicatedStorage.Objects:FindFirstChild("Game")
+            and ReplicatedStorage.Objects.Game:FindFirstChild("Tool")
+            and ReplicatedStorage.Objects.Game.Tool:FindFirstChild("Tasks")
+            and ReplicatedStorage.Objects.Game.Tool.Tasks:FindFirstChild("Types")
+            and ReplicatedStorage.Objects.Game.Tool.Tasks.Types:FindFirstChild("Build")
+
+        if buildModule then
+            local buildClass
+            local buildOK, buildError = pcall(function()
+                buildClass = require(buildModule)
+            end)
+
+            if buildOK
+                and type(buildClass) == "table"
+                and type(buildClass.SetPlacingVisual) == "function"
+            then
+                local originalSetPlacingVisual = buildClass.SetPlacingVisual
+                local placingVisualHook = function(self, baseModule)
+                    if toolSkin.enabled
+                        and baseModule
+                        and toolSkin.familyKinds[baseModule.Name] == "Deployable"
+                    then
+                        local currentId = toolSkin.getCurrentSkinId(
+                            self.DataRegistry,
+                            baseModule.Name
+                        )
+                        local replacementId = toolSkin.getReplacementIdForCurrentSkin(
+                            baseModule.Name,
+                            currentId,
+                            "Deployable"
+                        )
+                        local replacement = replacementId
+                            and toolSkin.getEntry(replacementId)
+                            or nil
+
+                        if replacement and replacement.module then
+                            local clone
+                            local cloneOK = pcall(function()
+                                clone = __UI.ClientItemService:GetVisualModel(replacement.module)
+                            end)
+
+                            if cloneOK and clone and clone:IsA("Model") then
+                                if self.Building then
+                                    self.Building:Destroy()
+                                end
+
+                                self.Building = clone
+                                clone.Parent = workspace.CurrentCamera.Viewmodel
+
+                                for _, descendant in ipairs(clone:GetDescendants()) do
+                                    if descendant:IsA("ParticleEmitter")
+                                        or descendant:IsA("Beam")
+                                        or descendant:IsA("Trail")
+                                        or descendant:IsA("PointLight")
+                                        or descendant:IsA("SpotLight")
+                                        or descendant:IsA("SurfaceLight")
+                                        or descendant:IsA("SurfaceAppearance")
+                                    then
+                                        descendant:Destroy()
+                                    elseif descendant:IsA("BasePart")
+                                        and descendant.Transparency < 1
+                                    then
+                                        descendant.Material = Enum.Material.Neon
+                                        if descendant:IsA("MeshPart") then
+                                            descendant.TextureID = ""
+                                        end
+                                        descendant.Transparency = 0.4
+                                    elseif descendant:IsA("Decal") or descendant:IsA("Texture") then
+                                        descendant.Transparency = descendant.Transparency + 0.4
+                                    end
+                                end
+
+                                clone.Name = "Visual"
+                                self.Building = clone
+                                self.Valid = nil
+                                self.LastInvalidAt = nil
+                                self.PlacingID = baseModule:GetAttribute("ID")
+                                return
+                            end
+                        end
+                    end
+
+                    return originalSetPlacingVisual(self, baseModule)
+                end
+
+                local patchOK = pcall(function()
+                    buildClass.SetPlacingVisual = placingVisualHook
+                end)
+
+                if patchOK and buildClass.SetPlacingVisual == placingVisualHook then
+                    toolSkin.buildTaskClass = buildClass
+                    toolSkin.originalSetPlacingVisual = originalSetPlacingVisual
+                    toolSkin.setPlacingVisualHook = placingVisualHook
+                    toolSkin.placingHooked = true
+                    installed = true
+                else
+                    warn("[DeadEye] Deployable placement preview hook assignment failed")
+                end
+            else
+                warn("[DeadEye] Build task module unavailable: " .. tostring(buildError))
+            end
+        end
+    else
+        installed = true
+    end
+
+    return installed or toolSkin.deployableHooked or toolSkin.placingHooked
 end
 
 function toolSkin.installHooks()
     if toolSkin.hooked then
+        toolSkin.installDeployableHooks()
         return true
     end
 
@@ -24698,6 +25068,7 @@ function toolSkin.installHooks()
     toolSkin.characterHook = characterHook
     toolSkin.viewmodelHook = viewmodelHook
     toolSkin.hooked = true
+    toolSkin.installDeployableHooks()
 
     return true
 end
@@ -24721,6 +25092,30 @@ function toolSkin.restoreHooks()
             toolSkin.viewmodelClass.GetViewmodelInfoFromTool = toolSkin.originalViewmodelLookup
         end
     end)
+
+    pcall(function()
+        if toolSkin.deployableServiceClass
+            and toolSkin.deployableServiceClass.Build == toolSkin.deployableBuildHook
+        then
+            toolSkin.deployableServiceClass.Build = toolSkin.originalDeployableBuild
+        end
+    end)
+    pcall(function()
+        if toolSkin.buildTaskClass
+            and toolSkin.buildTaskClass.SetPlacingVisual == toolSkin.setPlacingVisualHook
+        then
+            toolSkin.buildTaskClass.SetPlacingVisual = toolSkin.originalSetPlacingVisual
+        end
+    end)
+
+    toolSkin.deployableHooked = false
+    toolSkin.deployableServiceClass = nil
+    toolSkin.originalDeployableBuild = nil
+    toolSkin.deployableBuildHook = nil
+    toolSkin.placingHooked = false
+    toolSkin.buildTaskClass = nil
+    toolSkin.originalSetPlacingVisual = nil
+    toolSkin.setPlacingVisualHook = nil
 
     toolSkin.hooked = false
     toolSkin.characterClass = nil
@@ -26659,7 +27054,7 @@ __UI.__L.addConnection(
                     end
                     if not toolSkin.installHooks() then
                         if toolSkin.pageStatus then
-                            toolSkin.pageStatus.Text = "ToolProfile skin hooks could not be installed"
+                            toolSkin.pageStatus.Text = "Tool / Deployable skin hooks could not be installed"
                         end
                         return
                     end
