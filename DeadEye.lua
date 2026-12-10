@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.290
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.291
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.290"
+local SCRIPT_VERSION = "1.291"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -1464,10 +1464,12 @@ local cosmetic = {
     }
 }
 
+--// Only real ToolProfile families are configured here.
+--// Additional families are discovered from Registry + ReplicatedStorage.Tools.
+--// Floodlight is a Deployable and uses a separate Client-model pipeline.
 local TOOL_SKIN_SLOT_TOOLS = {
     "Flashlight",
     "Timer",
-    "Floodlight",
     "Lantern"
 }
 local TOOL_SKIN_SLOT_COUNT = #TOOL_SKIN_SLOT_TOOLS
@@ -1475,6 +1477,7 @@ local toolSkin = {
     slots = {},
     list = {},
     toolNames = {},
+    availableTools = {},
     enabled = false,
     picking = false,
     pickerSide = nil,
@@ -24189,6 +24192,7 @@ end
 function toolSkin.buildList()
     table.clear(toolSkin.list)
     table.clear(toolSkin.toolNames)
+    table.clear(toolSkin.availableTools)
 
     local toolsFolder = ReplicatedStorage:FindFirstChild("Tools")
     if not toolsFolder then
@@ -24205,11 +24209,12 @@ function toolSkin.buildList()
         return
     end
 
-    local allowedTools = {}
+    local preferredTools = {}
     for _, toolName in ipairs(TOOL_SKIN_SLOT_TOOLS) do
-        allowedTools[toolName] = true
+        preferredTools[toolName] = true
     end
 
+    local discoveredTools = {}
     local seenIds = {}
     for id, data in pairs(all) do
         local numericId = tonumber(id)
@@ -24223,8 +24228,7 @@ function toolSkin.buildList()
                     and original.Value
                     or nil
                 local baseToolName = baseModule and baseModule.Name
-
-                if not baseToolName or not allowedTools[baseToolName] then
+                if not baseToolName then
                     return nil
                 end
 
@@ -24234,6 +24238,8 @@ function toolSkin.buildList()
                 local characterVariant = variant and variant:FindFirstChild("Character")
                 local viewmodelVariant = variant and variant:FindFirstChild("Viewmodel")
 
+                --// A genuine ToolProfile skin must exist under Tools/<family>/Variants.
+                --// This automatically excludes Deployables such as Floodlight.
                 if not characterVariant or not viewmodelVariant then
                     return nil
                 end
@@ -24248,14 +24254,34 @@ function toolSkin.buildList()
 
             if itemOK and entry then
                 seenIds[numericId] = true
+                discoveredTools[entry.toolName] = true
                 table.insert(toolSkin.list, entry)
             end
         end
     end
 
-    for _, toolName in ipairs(TOOL_SKIN_SLOT_TOOLS) do
-        table.insert(toolSkin.toolNames, toolName)
+    local extraTools = {}
+    for toolName in pairs(discoveredTools) do
+        if not preferredTools[toolName] then
+            table.insert(extraTools, toolName)
+        end
     end
+    table.sort(extraTools)
+
+    --// Append discovered families after the legacy families so all saved
+    --// mappings remain identifiable. New/changed ordering is migrated by name.
+    for _, toolName in ipairs(extraTools) do
+        table.insert(TOOL_SKIN_SLOT_TOOLS, toolName)
+        local slotIndex = #TOOL_SKIN_SLOT_TOOLS
+        toolSkin.slots[slotIndex] = {
+            toolName = toolName,
+            originalId = nil,
+            replaceId = nil,
+            originalName = nil,
+            replaceName = nil
+        }
+    end
+    TOOL_SKIN_SLOT_COUNT = #TOOL_SKIN_SLOT_TOOLS
 
     table.sort(toolSkin.list, function(a, b)
         if a.toolName == b.toolName then
@@ -24267,16 +24293,22 @@ function toolSkin.buildList()
     local counts = {}
     for _, toolName in ipairs(TOOL_SKIN_SLOT_TOOLS) do
         counts[toolName] = 0
+        table.insert(toolSkin.toolNames, toolName)
+        if discoveredTools[toolName] then
+            table.insert(toolSkin.availableTools, toolName)
+        end
     end
     for _, entry in ipairs(toolSkin.list) do
         counts[entry.toolName] = (counts[entry.toolName] or 0) + 1
     end
 
+    local summary = {}
+    for _, toolName in ipairs(toolSkin.availableTools) do
+        table.insert(summary, toolName .. "=" .. tostring(counts[toolName] or 0))
+    end
     warn("[DeadEye] Tool skin variants loaded: " .. tostring(#toolSkin.list)
-        .. " | Flashlight=" .. tostring(counts.Flashlight or 0)
-        .. " Timer=" .. tostring(counts.Timer or 0)
-        .. " Floodlight=" .. tostring(counts.Floodlight or 0)
-        .. " Lantern=" .. tostring(counts.Lantern or 0))
+        .. " | ToolProfile families=" .. tostring(#toolSkin.availableTools)
+        .. " | " .. table.concat(summary, ", "))
 end
 
 function toolSkin.loadState()
@@ -24284,10 +24316,28 @@ function toolSkin.loadState()
         and savedConfig.toolSkins
         or {}
 
+    local savedByTool = {}
+    for _, savedSlot in pairs(saved) do
+        if type(savedSlot) == "table"
+            and type(savedSlot.toolName) == "string"
+        then
+            savedByTool[savedSlot.toolName] = savedSlot
+        end
+    end
+
     for index = 1, TOOL_SKIN_SLOT_COUNT do
         local state = toolSkin.slots[index]
         local family = TOOL_SKIN_SLOT_TOOLS[index]
-        local savedSlot = saved["slot" .. tostring(index)]
+        local savedSlot = savedByTool[family]
+
+        if not savedSlot then
+            local indexedSlot = saved["slot" .. tostring(index)]
+            if type(indexedSlot) == "table"
+                and (indexedSlot.toolName == nil or indexedSlot.toolName == family)
+            then
+                savedSlot = indexedSlot
+            end
+        end
 
         state.toolName = family
         state.originalId = nil
@@ -24406,7 +24456,9 @@ function toolSkin.updateStatus()
     toolSkin.pageStatus.Text = tostring(#toolSkin.list)
         .. " compatible skins • "
         .. tostring(configured)
-        .. " mappings • EMPTY = default/no skin"
+        .. " mappings • "
+        .. tostring(#toolSkin.availableTools)
+        .. " ToolProfile families • Floodlight uses Deployables"
 end
 
 function toolSkin.updateToggle()
