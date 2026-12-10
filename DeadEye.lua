@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.304"
+local SCRIPT_VERSION = "1.305"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -24957,58 +24957,18 @@ function toolSkin.getToolProfilePreviewEntry(itemModule)
     return nil
 end
 
-function toolSkin.createToolVariantModel(toolName, variantName)
-    if type(toolName) ~= "string" or type(variantName) ~= "string" then
+function toolSkin.getToolProfileEntryForModule(itemModule)
+    if not itemModule then
         return nil
     end
 
-    local source
-    local lookupOK = pcall(function()
-        local tools = ReplicatedStorage:FindFirstChild("Tools")
-        local tool = tools and tools:FindFirstChild(toolName)
-        local variants = tool and tool:FindFirstChild("Variants")
-        local variant = variants and variants:FindFirstChild(variantName)
-        local character = variant and variant:FindFirstChild("Character")
-        source = character and character:FindFirstChild("Tool")
-    end)
-
-    if not lookupOK or not source or not source:IsA("Model") then
-        return nil
+    for _, entry in ipairs(toolSkin.list) do
+        if entry.kind == "ToolProfile" and entry.module == itemModule then
+            return entry
+        end
     end
 
-    local model
-    local cloneOK = pcall(function()
-        model = source:Clone()
-        local handle = model:FindFirstChild("Handle", true)
-        if not handle or not handle:IsA("BasePart") then
-            error("Tool model has no BasePart Handle")
-        end
-
-        model.PrimaryPart = handle
-        model:PivotTo(handle.CFrame)
-
-        for _, descendant in ipairs(model:GetDescendants()) do
-            if descendant:IsA("Script") or descendant:IsA("LocalScript") then
-                descendant:Destroy()
-            elseif descendant:IsA("BasePart") then
-                descendant.Anchored = true
-                descendant.CanCollide = false
-                descendant.CanQuery = false
-                descendant.CanTouch = false
-            end
-        end
-    end)
-
-    if not cloneOK or not model then
-        if model then
-            pcall(function()
-                model:Destroy()
-            end)
-        end
-        return nil
-    end
-
-    return model
+    return nil
 end
 
 function toolSkin.installItemPreviewHooks()
@@ -25022,23 +24982,48 @@ function toolSkin.installItemPreviewHooks()
 
     local function makeModuleHook(methodName, original)
         return function(self, itemModule, ...)
-            if methodName == "GetVisualModel" then
+            if methodName == "CreateViewport" then
                 local previewEntry
                 pcall(function()
                     previewEntry = toolSkin.getToolProfilePreviewEntry(itemModule)
                 end)
 
-                if previewEntry then
-                    local previewModel
-                    local previewOK = pcall(function()
-                        previewModel = toolSkin.createToolVariantModel(
-                            previewEntry.toolName,
-                            previewEntry.name
+                if previewEntry and previewEntry.module
+                    and previewEntry.module ~= itemModule
+                then
+                    local args = table.pack(...)
+                    local call = table.pack(pcall(function()
+                        return original(
+                            self,
+                            previewEntry.module,
+                            table.unpack(args, 1, args.n)
                         )
-                    end)
+                    end))
 
-                    if previewOK and previewModel then
-                        return previewModel
+                    if call[1] then
+                        return table.unpack(call, 2, call.n)
+                    end
+                end
+            elseif methodName == "GetVisualModel" then
+                local previewEntry
+                pcall(function()
+                    previewEntry = toolSkin.getToolProfileEntryForModule(itemModule)
+                        or toolSkin.getToolProfilePreviewEntry(itemModule)
+                end)
+
+                if previewEntry then
+                    local targetModule = previewEntry.module or itemModule
+                    local args = table.pack(...)
+                    local call = table.pack(pcall(function()
+                        return original(
+                            self,
+                            targetModule,
+                            table.unpack(args, 1, args.n)
+                        )
+                    end))
+
+                    if call[1] then
+                        return table.unpack(call, 2, call.n)
                     end
                 end
             end
