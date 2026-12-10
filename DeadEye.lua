@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.285
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.286
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.285"
+local SCRIPT_VERSION = "1.286"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -24023,11 +24023,7 @@ function toolSkin.buildList()
                 local characterVariant = variant and variant:FindFirstChild("Character")
                 local viewmodelVariant = variant and variant:FindFirstChild("Viewmodel")
 
-                if not characterVariant
-                    or not characterVariant:IsA("ModuleScript")
-                    or not viewmodelVariant
-                    or not viewmodelVariant:IsA("ModuleScript")
-                then
+                if not characterVariant or not viewmodelVariant then
                     return nil
                 end
 
@@ -24364,10 +24360,20 @@ function toolSkin.installHooks()
 
         local characterVariant = variant
             and variant:FindFirstChild("Character")
-        if characterVariant and characterVariant:IsA("ModuleScript") then
-            local okRequire, info = pcall(require, characterVariant)
-            if okRequire then
-                return characterVariant, info
+
+        if characterVariant then
+            local infoModule = characterVariant
+            if not characterVariant:IsA("ModuleScript") then
+                local variants = baseToolModule:FindFirstChild("Variants")
+                local defaultVariant = variants and variants:FindFirstChild("Default")
+                infoModule = defaultVariant and defaultVariant:FindFirstChild("Character")
+            end
+
+            if infoModule and infoModule:IsA("ModuleScript") then
+                local okRequire, info = pcall(require, infoModule)
+                if okRequire then
+                    return characterVariant, info
+                end
             end
         end
 
@@ -24380,13 +24386,26 @@ function toolSkin.installHooks()
             variant = getReplacementVariant(self, baseToolModule)
         end)
 
+        local characterVariant = variant
+            and variant:FindFirstChild("Character")
         local viewmodelVariant = variant
             and variant:FindFirstChild("Viewmodel")
 
-        if viewmodelVariant and viewmodelVariant:IsA("ModuleScript") then
-            local okRequire, info = pcall(require, viewmodelVariant)
-            if okRequire then
-                return viewmodelVariant, info
+        if characterVariant and viewmodelVariant then
+            local infoModule
+            if characterVariant:IsA("ModuleScript") then
+                infoModule = viewmodelVariant
+            else
+                local variants = baseToolModule:FindFirstChild("Variants")
+                local defaultVariant = variants and variants:FindFirstChild("Default")
+                infoModule = defaultVariant and defaultVariant:FindFirstChild("Character")
+            end
+
+            if infoModule and infoModule:IsA("ModuleScript") then
+                local okRequire, info = pcall(require, infoModule)
+                if okRequire then
+                    return viewmodelVariant, info
+                end
             end
         end
 
