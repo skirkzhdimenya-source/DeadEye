@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.297
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.298
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.297"
+local SCRIPT_VERSION = "1.298"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -24201,15 +24201,15 @@ function toolSkin.createDeployablePreview(itemModule, viewport)
 
         if clientContent:IsA("Model") or clientContent:IsA("BasePart") then
             source = clientContent
+        elseif clientContent:IsA("Folder") then
+            source = clientContent:FindFirstChildWhichIsA("Model", true) or clientContent
         else
             source = clientContent:FindFirstChildWhichIsA("Model", true)
-            if not source then
-                source = clientContent:FindFirstChildWhichIsA("BasePart", true)
-            end
+                or clientContent:FindFirstChildWhichIsA("BasePart", true)
         end
 
         if not source then
-            error("Deployable Client content has no model or BasePart")
+            error("Deployable Client content has no previewable model")
         end
     end)
 
@@ -24228,14 +24228,22 @@ function toolSkin.createDeployablePreview(itemModule, viewport)
             model = Instance.new("Model")
             clone.Parent = model
             model.PrimaryPart = clone
+        elseif clone:IsA("Folder") then
+            model = Instance.new("Model")
+            for _, child in ipairs(clone:GetChildren()) do
+                child.Parent = model
+            end
+            clone:Destroy()
         else
-            error("Deployable preview source is not a Model or BasePart")
+            error("Deployable Client content did not clone to a Model, Folder or BasePart")
         end
 
+        local firstPart
         for _, descendant in ipairs(model:GetDescendants()) do
             if descendant:IsA("Script") or descendant:IsA("LocalScript") then
                 descendant:Destroy()
             elseif descendant:IsA("BasePart") then
+                firstPart = firstPart or descendant
                 descendant.Anchored = true
                 descendant.CanCollide = false
                 descendant.CanQuery = false
@@ -24246,6 +24254,10 @@ function toolSkin.createDeployablePreview(itemModule, viewport)
             then
                 descendant.Enabled = false
             end
+        end
+
+        if not model.PrimaryPart and firstPart then
+            model.PrimaryPart = firstPart
         end
     end)
 
