@@ -24837,20 +24837,8 @@ function toolSkin.getPreviewReplacementModule(itemModule)
         return nil
     end
 
-    if enabled then
-        local emoteId
-        pcall(function()
-            emoteId = tonumber(itemModule:GetAttribute("ID"))
-        end)
-
-        local emoteSlot = emoteId and getSlotByOriginalId(emoteId)
-        if emoteSlot and emoteSlot.replaceId then
-            local replacementEmote = prepareReplaceModule(emoteSlot.replaceId)
-            if replacementEmote then
-                return replacementEmote
-            end
-        end
-    end
+    -- Emote previews are redirected by ItemVisual.Model before this service.
+    -- Do not remap again here: chained slots such as A->B and B->C must stay A->B.
 
     if not toolSkin.enabled then
         return nil
