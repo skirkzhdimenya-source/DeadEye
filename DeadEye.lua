@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.308"
+local SCRIPT_VERSION = "1.309"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -1017,13 +1017,9 @@ __DDCore.Log("INIT checkpoint: EmoteRuntime API loaded; checkState=" .. type(Emo
     .. ", stopCustomEmote=" .. type(EmoteRuntime.stopCustomEmote))
 --// GUI PARENT
 --// =========================================================
-local guiParent
-pcall(function()
-    guiParent = gethui()
-end)
-if not guiParent then
-    guiParent = game:GetService("CoreGui")
-end
+-- Use the local player's normal UI container.
+-- CoreGui/gethui can expose plugin-restricted Instances to this thread.
+local guiParent = LocalPlayer:WaitForChild("PlayerGui")
 --// =========================================================
 --// WINDOW SIZE LIMITS
 --// =========================================================
@@ -26562,15 +26558,12 @@ end
 
 toolSkin.buildList()
 toolSkin.loadState()
-
--- Build the page before installHooks requires game ModuleScripts.
+toolSkin.installHooks()
 toolSkin.buildUI()
 toolSkin.updateToggle()
 for index = 1, TOOL_SKIN_SLOT_COUNT do
     toolSkin.updateRow(index)
 end
-
-toolSkin.installHooks()
 genv.DEADEYE_TOOL_SKIN_CLEANUP = toolSkin.cleanup
 if toolSkin.enabled then
     task.defer(function()
