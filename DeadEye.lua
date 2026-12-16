@@ -26011,7 +26011,7 @@ function toolSkin.installHooks()
 
         local characterVariant = variant:FindFirstChild("Character")
         if not characterVariant then
-            return nil, nil
+            return nil, hasVariant and item or nil
         end
 
         local viewmodelVariant
