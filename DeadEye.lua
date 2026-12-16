@@ -38,7 +38,7 @@ __DDCore.Pack = table.pack or function(...) return { n = select("#", ...), ... }
 __DDCore.Unpack = table.unpack or unpack
 
 --// DEADEYE VERSION
---// ТЕКУЩАЯ ВЕРСИЯ: 1.306
+--// ТЕКУЩАЯ ВЕРСИЯ: 1.307
 --//
 --// ВАЖНО:
 --// После каждого завершённого изменения повышай только число после точки.
@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.306"
+local SCRIPT_VERSION = "1.307"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -24431,6 +24431,33 @@ function toolSkin.createDefaultPreview(toolName, viewport)
     return toolSkin.createToolVariantPreview(toolName, "Default", viewport)
 end
 
+function toolSkin.getContentService()
+    if type(toolSkin.contentService) == "table"
+        and type(toolSkin.contentService.Peek) == "function"
+        and type(toolSkin.contentService.Has) == "function"
+    then
+        return toolSkin.contentService
+    end
+
+    local items = ReplicatedStorage:FindFirstChild("Items")
+    local contentModule = items and items:FindFirstChild("Content")
+    if not contentModule or not contentModule:IsA("ModuleScript") then
+        return nil
+    end
+
+    local ok, contentService = pcall(require, contentModule)
+    if not ok
+        or type(contentService) ~= "table"
+        or type(contentService.Peek) ~= "function"
+        or type(contentService.Has) ~= "function"
+    then
+        return nil
+    end
+
+    toolSkin.contentService = contentService
+    return contentService
+end
+
 function toolSkin.buildList()
     table.clear(toolSkin.list)
     table.clear(toolSkin.toolNames)
@@ -24438,6 +24465,21 @@ function toolSkin.buildList()
     table.clear(toolSkin.availableDeployables)
     table.clear(toolSkin.familyKinds)
     table.clear(toolSkin.familyModules)
+
+    local contentService = toolSkin.getContentService()
+
+    local function hasContent(itemModule, partName)
+        if not contentService then
+            return false
+        end
+
+        local ok, result = pcall(
+            contentService.Has,
+            itemModule,
+            partName
+        )
+        return ok and result == true
+    end
 
     local toolsFolder = ReplicatedStorage:FindFirstChild("Tools")
     local deployablesRoot = ReplicatedStorage:FindFirstChild("Items")
@@ -24500,7 +24542,15 @@ function toolSkin.buildList()
                     local characterVariant = variant and variant:FindFirstChild("Character")
                     local viewmodelVariant = variant and variant:FindFirstChild("Viewmodel")
 
-                    if characterVariant and viewmodelVariant then
+                    --// PlaceVersion 5119 can declare the viewmodel as a
+                    --// separate streamed Content part instead of nesting it
+                    --// under Variants.<Skin>.Viewmodel.
+                    local hasCharacterContent = characterVariant ~= nil
+                        or hasContent(itemModule, "Variant")
+                    local hasViewmodelContent = viewmodelVariant ~= nil
+                        or hasContent(itemModule, "VariantViewmodel")
+
+                    if hasCharacterContent and hasViewmodelContent then
                         return {
                             id = numericId,
                             name = itemModule.Name,
@@ -25877,6 +25927,11 @@ function toolSkin.installHooks()
     local originalCharacter = characterClass.GetCharacterInfoFromTool
     local originalViewmodel = viewmodelClass.GetViewmodelInfoFromTool
 
+    local contentService = toolSkin.getContentService()
+    if not contentService then
+        warn("[DeadEye] Tool skin hooks: Items.Content Peek/Has unavailable")
+    end
+
     -- Inventory creates a local mannequin and marks it with RigService's
     -- PreviewAttribute. Permit the existing ToolProfile variant lookup on
     -- that mannequin while keeping it disabled for every other player.
@@ -25909,39 +25964,90 @@ function toolSkin.installHooks()
         end
 
         if not isLocalCharacter and not isMenuPreview then
-            return nil
+            return nil, nil
         end
 
         local dataRegistry = self.DataRegistry
             or (self.Parent and self.Parent.DataRegistry)
         local replacementId = toolSkin.getReplacementId(dataRegistry, baseToolModule)
         if not replacementId then
-            return nil
+            return nil, nil
         end
 
         local item = __UI.ClientItemService:GetItemFromID(replacementId)
         if not item then
-            return nil
+            return nil, nil
         end
 
-        local variants = baseToolModule:FindFirstChild("Variants")
-        local variant = variants and variants:FindFirstChild(item.Name)
+        local content = toolSkin.getContentService()
+        local hasVariant = false
+        local hasSeparateViewmodel = false
+        local variant
+
+        if content then
+            pcall(function()
+                hasVariant = content.Has(item, "Variant") == true
+                hasSeparateViewmodel = content.Has(item, "VariantViewmodel") == true
+            end)
+
+            local peekOK, peeked = pcall(content.Peek, item, "Variant")
+            if peekOK then
+                variant = peeked
+            end
+        end
+
+        --// Legacy/non-manifest items resolve directly from Tool.Variants.
         if not variant then
-            return nil
+            local variants = baseToolModule:FindFirstChild("Variants")
+            variant = variants and variants:FindFirstChild(item.Name)
         end
 
-        return variant
+        if not variant then
+            --// Peek has already requested the missing Content part when
+            --// the manifest declares it. Return the item as the third
+            --// result so ToolProfile.AwaitLate can retry after delivery.
+            return nil, hasVariant and item or nil
+        end
+
+        local characterVariant = variant:FindFirstChild("Character")
+        if not characterVariant then
+            return nil, nil
+        end
+
+        local viewmodelVariant
+        local pendingItem
+
+        if hasSeparateViewmodel and content then
+            local peekOK, peeked = pcall(
+                content.Peek,
+                item,
+                "VariantViewmodel"
+            )
+            if peekOK then
+                viewmodelVariant = peeked
+            end
+
+            if not viewmodelVariant then
+                pendingItem = item
+            end
+        else
+            viewmodelVariant = variant:FindFirstChild("Viewmodel")
+        end
+
+        return {
+            module = item,
+            character = characterVariant,
+            viewmodel = viewmodelVariant
+        }, pendingItem
     end
 
     local characterHook = function(self, baseToolModule)
-        local variant
+        local variant, pendingItem
         pcall(function()
-            variant = getReplacementVariant(self, baseToolModule)
+            variant, pendingItem = getReplacementVariant(self, baseToolModule)
         end)
 
-        local characterVariant = variant
-            and variant:FindFirstChild("Character")
-
+        local characterVariant = variant and variant.character
         if characterVariant then
             local infoModule = characterVariant
             if not characterVariant:IsA("ModuleScript") then
@@ -25953,24 +26059,27 @@ function toolSkin.installHooks()
             if infoModule and infoModule:IsA("ModuleScript") then
                 local okRequire, info = pcall(require, infoModule)
                 if okRequire then
-                    return characterVariant, info
+                    return characterVariant, info, pendingItem
                 end
             end
+        end
+
+        if pendingItem then
+            local baseModule, baseInfo = originalCharacter(self, baseToolModule)
+            return baseModule, baseInfo, pendingItem
         end
 
         return originalCharacter(self, baseToolModule)
     end
 
     local viewmodelHook = function(self, baseToolModule)
-        local variant
+        local variant, pendingItem
         pcall(function()
-            variant = getReplacementVariant(self, baseToolModule)
+            variant, pendingItem = getReplacementVariant(self, baseToolModule)
         end)
 
-        local characterVariant = variant
-            and variant:FindFirstChild("Character")
-        local viewmodelVariant = variant
-            and variant:FindFirstChild("Viewmodel")
+        local characterVariant = variant and variant.character
+        local viewmodelVariant = variant and variant.viewmodel
 
         if characterVariant and viewmodelVariant then
             local infoModule
@@ -25985,9 +26094,14 @@ function toolSkin.installHooks()
             if infoModule and infoModule:IsA("ModuleScript") then
                 local okRequire, info = pcall(require, infoModule)
                 if okRequire then
-                    return viewmodelVariant, info
+                    return viewmodelVariant, info, pendingItem
                 end
             end
+        end
+
+        if pendingItem then
+            local baseModule, baseInfo = originalViewmodel(self, baseToolModule)
+            return baseModule, baseInfo, pendingItem
         end
 
         return originalViewmodel(self, baseToolModule)
