@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.309"
+local SCRIPT_VERSION = "1.310"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -24517,9 +24517,12 @@ function toolSkin.buildList()
                     return nil
                 end
 
+                local hasDeployableClient = itemModule:FindFirstChild("Client") ~= nil
+                    or hasContent(itemModule, "Client")
+
                 if deployablesRoot
                     and baseModule:IsDescendantOf(deployablesRoot)
-                    and itemModule:FindFirstChild("Client")
+                    and hasDeployableClient
                 then
                     return {
                         id = numericId,
@@ -24536,17 +24539,14 @@ function toolSkin.buildList()
                     local variants = baseTool and baseTool:FindFirstChild("Variants")
                     local variant = variants and variants:FindFirstChild(itemModule.Name)
                     local characterVariant = variant and variant:FindFirstChild("Character")
-                    local viewmodelVariant = variant and variant:FindFirstChild("Viewmodel")
 
-                    --// PlaceVersion 5119 can declare the viewmodel as a
-                    --// separate streamed Content part instead of nesting it
-                    --// under Variants.<Skin>.Viewmodel.
+                    --// The character Variant is sufficient for a ToolProfile skin.
+                    --// The game supports a missing skin-specific Viewmodel by
+                    --// falling back to Variant.Viewmodel or the base viewmodel.
                     local hasCharacterContent = characterVariant ~= nil
                         or hasContent(itemModule, "Variant")
-                    local hasViewmodelContent = viewmodelVariant ~= nil
-                        or hasContent(itemModule, "VariantViewmodel")
 
-                    if hasCharacterContent and hasViewmodelContent then
+                    if hasCharacterContent then
                         return {
                             id = numericId,
                             name = itemModule.Name,
