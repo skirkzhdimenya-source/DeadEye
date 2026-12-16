@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.311"
+local SCRIPT_VERSION = "1.312"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -1017,9 +1017,29 @@ __DDCore.Log("INIT checkpoint: EmoteRuntime API loaded; checkState=" .. type(Emo
     .. ", stopCustomEmote=" .. type(EmoteRuntime.stopCustomEmote))
 --// GUI PARENT
 --// =========================================================
--- Use the local player's normal UI container.
--- CoreGui/gethui can expose plugin-restricted Instances to this thread.
-local guiParent = LocalPlayer:WaitForChild("PlayerGui")
+-- Use the executor's protected GUI root so DeadEye is not placed
+-- inside the ordinary PlayerGui layer.
+local guiParent
+local hiddenGuiGetter = gethui or get_hidden_gui or gethiddenui
+if type(hiddenGuiGetter) == "function" then
+    local ok, result = pcall(hiddenGuiGetter)
+    if ok and result then
+        guiParent = result
+    end
+end
+
+if not guiParent then
+    local ok, result = pcall(function()
+        return game:GetService("CoreGui")
+    end)
+    if ok then
+        guiParent = result
+    end
+end
+
+if not guiParent then
+    error("[DeadEye] No executor GUI root available (gethui/CoreGui)")
+end
 --// =========================================================
 --// WINDOW SIZE LIMITS
 --// =========================================================
@@ -1035,6 +1055,35 @@ ScreenGui.Name = "EmoteSwapperGUI"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.DisplayOrder = 2147483647
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+pcall(function()
+    if type(protect_gui) == "function" then
+        protect_gui(ScreenGui)
+    elseif type(syn) == "table" and type(syn.protect_gui) == "function" then
+        syn.protect_gui(ScreenGui)
+    end
+end)
+
+-- OnTopOfCoreBlur is hidden/RobloxScriptSecurity. Executors that expose
+-- hidden-property access can place this GUI above Roblox's core blur layer.
+local coreBlurLayerSet = false
+if type(sethiddenproperty) == "function" then
+    coreBlurLayerSet = pcall(sethiddenproperty, ScreenGui, "OnTopOfCoreBlur", true)
+end
+if not coreBlurLayerSet and type(setscriptable) == "function" then
+    pcall(function()
+        setscriptable(ScreenGui, "OnTopOfCoreBlur", true)
+        ScreenGui.OnTopOfCoreBlur = true
+        setscriptable(ScreenGui, "OnTopOfCoreBlur", false)
+        coreBlurLayerSet = true
+    end)
+end
+if not coreBlurLayerSet then
+    pcall(function()
+        ScreenGui.OnTopOfCoreBlur = true
+    end)
+end
+
 ScreenGui.Parent = guiParent
 __DDCore.Log("INIT checkpoint: ScreenGui parented; continuing UI construction")
 
