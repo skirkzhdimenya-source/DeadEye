@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.307"
+local SCRIPT_VERSION = "1.308"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -26562,12 +26562,15 @@ end
 
 toolSkin.buildList()
 toolSkin.loadState()
-toolSkin.installHooks()
+
+-- Build the page before installHooks requires game ModuleScripts.
 toolSkin.buildUI()
 toolSkin.updateToggle()
 for index = 1, TOOL_SKIN_SLOT_COUNT do
     toolSkin.updateRow(index)
 end
+
+toolSkin.installHooks()
 genv.DEADEYE_TOOL_SKIN_CLEANUP = toolSkin.cleanup
 if toolSkin.enabled then
     task.defer(function()
