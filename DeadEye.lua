@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.310"
+local SCRIPT_VERSION = "1.311"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -1033,6 +1033,7 @@ __DDCore.Log("INIT: constructing ScreenGui")
 ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "EmoteSwapperGUI"
 ScreenGui.ResetOnSpawn = false
+ScreenGui.DisplayOrder = 2147483647
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = guiParent
 __DDCore.Log("INIT checkpoint: ScreenGui parented; continuing UI construction")
