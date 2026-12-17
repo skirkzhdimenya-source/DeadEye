@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.312"
+local SCRIPT_VERSION = "1.313"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -26606,9 +26606,46 @@ function toolSkin.cleanup()
 end
 
 
-toolSkin.buildList()
-toolSkin.loadState()
-toolSkin.installHooks()
+-- Game ModuleScripts can change the calling thread's access to gethui().
+-- Run all Tool Skin discovery/module loading in a separate task, then return
+-- to this thread before creating or parenting any GUI Instances.
+local function runToolSkinGameTask(label, callback)
+    local completed = false
+    local packedResult
+
+    task.spawn(function()
+        packedResult = __DDCore.Pack(pcall(callback))
+        completed = true
+    end)
+
+    while not completed do
+        task.wait()
+    end
+
+    if not packedResult or not packedResult[1] then
+        local err = packedResult and packedResult[2] or "unknown task error"
+        warn("[DeadEye] Tool Skin " .. tostring(label)
+            .. " failed in isolated task: " .. tostring(err))
+        return false, err
+    end
+
+    return true, __DDCore.Unpack(packedResult, 2, packedResult.n)
+end
+
+local toolSkinInitOK, toolSkinHooksInstalled = runToolSkinGameTask(
+    "initialization",
+    function()
+        toolSkin.buildList()
+        toolSkin.loadState()
+        return toolSkin.installHooks()
+    end
+)
+
+if toolSkinInitOK and toolSkinHooksInstalled ~= true then
+    warn("[DeadEye] Tool Skin: initialization completed, but game hooks are incomplete")
+end
+
+-- Keep all Instance creation and GUI parenting on the original executor thread.
 toolSkin.buildUI()
 toolSkin.updateToggle()
 for index = 1, TOOL_SKIN_SLOT_COUNT do
@@ -28201,7 +28238,11 @@ __UI.__L.addConnection(
                         end
                         return
                     end
-                    if not toolSkin.installHooks() then
+                    local installTaskOK, hooksInstalled = runToolSkinGameTask(
+                        "hook installation",
+                        toolSkin.installHooks
+                    )
+                    if not installTaskOK or hooksInstalled ~= true then
                         if toolSkin.pageStatus then
                             toolSkin.pageStatus.Text = "Tool / Deployable skin hooks could not be installed"
                         end
