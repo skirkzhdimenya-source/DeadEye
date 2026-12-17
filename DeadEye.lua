@@ -69,7 +69,7 @@ __DDCore.Unpack = table.unpack or unpack
 --//   drag
 --//   close button
 --// =========================================================
-local SCRIPT_VERSION = "1.313"
+local SCRIPT_VERSION = "1.314"
 __DDCore.Log("SWAPTRACE|BOOT|version=" .. SCRIPT_VERSION .. "|focus=picker,toggle,snapshot,apply")
 --// Others settings are persisted on edit/unfocus and again during cleanup.
 --// Reverse Look WITH mode also reinstalls its hook when Crouch Spam is enabled.
@@ -24174,7 +24174,44 @@ function toolSkin.getToolName(id)
     return entry and entry.toolName or nil
 end
 
-function toolSkin.createToolVariantPreview(toolName, variantName, viewport)
+function toolSkin.waitForPreviewContent(itemModule, viewport, onReady, label)
+    local service = __UI and __UI.ClientItemService
+    if not itemModule
+        or not viewport
+        or not service
+        or type(service.ShowWhenReady) ~= "function"
+    then
+        return nil
+    end
+
+    local ok, ready = pcall(
+        service.ShowWhenReady,
+        service,
+        itemModule,
+        viewport,
+        function()
+            if not viewport.Parent then
+                return
+            end
+
+            local callbackOK, callbackError = pcall(onReady)
+            if not callbackOK then
+                warn("[DeadEye] " .. tostring(label or "Tool skin")
+                    .. " preview retry failed: " .. tostring(callbackError))
+            end
+        end
+    )
+
+    if not ok then
+        warn("[DeadEye] " .. tostring(label or "Tool skin")
+            .. " preview readiness check failed: " .. tostring(ready))
+        return nil
+    end
+
+    return ready == true
+end
+
+function toolSkin.createToolVariantPreview(toolName, variantName, viewport, itemModule, contentReady)
     if type(toolName) ~= "string"
         or type(variantName) ~= "string"
         or not viewport
@@ -24182,37 +24219,82 @@ function toolSkin.createToolVariantPreview(toolName, variantName, viewport)
         return false
     end
 
+    if itemModule and not contentReady then
+        local ready = toolSkin.waitForPreviewContent(
+            itemModule,
+            viewport,
+            function()
+                toolSkin.createToolVariantPreview(
+                    toolName,
+                    variantName,
+                    viewport,
+                    itemModule,
+                    true
+                )
+            end,
+            "ToolProfile"
+        )
+
+        if ready == false then
+            return true
+        end
+    end
+
     local source
-    local lookupOK = pcall(function()
+    local lookupOK, lookupError = pcall(function()
         local tools = ReplicatedStorage:FindFirstChild("Tools")
         local tool = tools and tools:FindFirstChild(toolName)
         local variants = tool and tool:FindFirstChild("Variants")
-        local variant = variants and variants:FindFirstChild(variantName)
-        local character = variant and variant:FindFirstChild("Character")
+        local variant
 
-        --// Both Folder and ModuleScript Character variants can own Tool.
-        --// ToolProfile clones Module.Tool directly when this is a ModuleScript.
-        if character then
-            source = character:FindFirstChild("Tool")
-        end
+        if itemModule then
+            local contentService = toolSkin.getContentService()
+            if contentService then
+                variant = contentService.Peek(itemModule, "Variant")
+            end
 
-        if not source then
-            local defaultVariant = variants and variants:FindFirstChild("Default")
-            local defaultCharacter = defaultVariant
-                and defaultVariant:FindFirstChild("Character")
-            source = defaultCharacter and defaultCharacter:FindFirstChild("Tool")
+            -- Content.Peek is the same source used by the game's
+            -- CharacterVisuals and ClientItemService pipelines.
+            -- It supports both legacy nested content and streamed manifests.
+            local character = variant and variant:FindFirstChild("Character")
+            source = character and character:FindFirstChild("Tool")
+
+            -- Legacy fallback is allowed only for this exact skin name.
+            -- Never substitute Variants.Default for a missing skin variant.
+            if not source then
+                variant = variants and variants:FindFirstChild(variantName)
+                character = variant and variant:FindFirstChild("Character")
+                source = character and character:FindFirstChild("Tool")
+            end
+        else
+            variant = variants and variants:FindFirstChild(variantName)
+            local character = variant and variant:FindFirstChild("Character")
+            source = character and character:FindFirstChild("Tool")
         end
     end)
 
-    if not lookupOK or not source or not source:IsA("Model") then
-        warn("[DeadEye] Tool skin preview model missing: "
-            .. toolName .. "/" .. variantName)
+    if not lookupOK then
+        warn("[DeadEye] Tool skin preview lookup failed for "
+            .. toolName .. "/" .. variantName .. ": " .. tostring(lookupError))
+        return false
+    end
+
+    if not source or not source:IsA("Model") then
+        warn("[DeadEye] Tool skin preview variant unavailable for "
+            .. toolName .. "/" .. variantName
+            .. (itemModule and (" (item " .. tostring(itemModule:GetAttribute("ID")) .. ")") or ""))
         return false
     end
 
     local model
     local cloneOK, cloneError = pcall(function()
         model = source:Clone()
+
+        local contentService = itemModule and toolSkin.getContentService()
+        if contentService and type(contentService.Wake) == "function" then
+            pcall(contentService.Wake, model)
+        end
+
         local handle = model:FindFirstChild("Handle", true)
         if not handle or not handle:IsA("BasePart") then
             error("Tool model has no BasePart Handle")
@@ -24293,16 +24375,37 @@ function toolSkin.createToolVariantPreview(toolName, variantName, viewport)
     return true
 end
 
-function toolSkin.createDeployablePreview(itemModule, viewport)
+function toolSkin.createDeployablePreview(itemModule, viewport, contentReady)
     if not itemModule or not viewport or not viewport:IsA("ViewportFrame") then
         return false
+    end
+
+    if not contentReady then
+        local ready = toolSkin.waitForPreviewContent(
+            itemModule,
+            viewport,
+            function()
+                toolSkin.createDeployablePreview(itemModule, viewport, true)
+            end,
+            "Deployable"
+        )
+
+        if ready == false then
+            return true
+        end
     end
 
     local source
     local sourceOK, sourceError = pcall(function()
         local clientContent = itemModule:FindFirstChild("Client")
         if not clientContent then
-            error("Deployable skin has no Client content")
+            local contentService = toolSkin.getContentService()
+            if contentService then
+                clientContent = contentService.Peek(itemModule, "Client")
+            end
+        end
+        if not clientContent then
+            error("Deployable skin has no delivered Client content")
         end
 
         if clientContent:IsA("ObjectValue") then
@@ -24462,7 +24565,8 @@ function toolSkin.createSkinPreview(data, viewport)
     return toolSkin.createToolVariantPreview(
         tostring(data.toolName or ""),
         tostring(data.name or ""),
-        viewport
+        viewport,
+        data.module
     )
 end
 
